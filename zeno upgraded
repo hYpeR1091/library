@@ -68,6 +68,7 @@ local Library = {
 
     Black = Color3.new(0, 0, 0);
     Font = Enum.Font.Code,
+    Transparency = 0.18; -- how see-through the window background is
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -361,6 +362,11 @@ end;
 function Library:GetTextBounds(Text, Font, Size, Resolution)
     local Bounds = TextService:GetTextSize(Text, Size, Font, Resolution or Vector2.new(1920, 1080))
     return Bounds.X, Bounds.Y
+end;
+
+function Library:SetTransparency(Value)
+    Library.Transparency = math.clamp(Value, 0, 0.9);
+    if Library.Panel then Library.Panel.BackgroundTransparency = Library.Transparency end;
 end;
 
 function Library:GetDarkerColor(Color)
@@ -1955,6 +1961,12 @@ do
             Parent = ToggleOuter;
         });
 
+        Library:Create('UIGradient', {
+            Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 175));
+            Rotation = 90;
+            Parent = ToggleInner;
+        });
+
         Library:AddToRegistry(ToggleInner, {
             BackgroundColor3 = 'MainColor';
             BorderColor3 = 'OutlineColor';
@@ -2124,6 +2136,12 @@ do
             Size = UDim2.new(0, 0, 1, 0);
             ZIndex = 7;
             Parent = SliderInner;
+        });
+
+        Library:Create('UIGradient', {
+            Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 165));
+            Rotation = 90;
+            Parent = Fill;
         });
 
         Library:AddToRegistry(Fill, {
@@ -3064,7 +3082,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
         task.delay(1, function()
             Pending = false;
-            local Data = { Font = FontName };
+            local Data = { Font = FontName, Transparency = Library.Transparency };
             for _, Key in next, ThemeKeys do
                 Data[Key[1]] = Library[Key[1]]:ToHex();
             end;
@@ -3104,6 +3122,13 @@ function Library:BuildThemeSection(Tab, Folder)
         end });
     end;
 
+    Box:AddSlider('ZenoThemeAlpha', { Text = 'See-through', Default = math.floor(Library.Transparency * 100 + 0.5),
+        Min = 0, Max = 80, Rounding = 0, Suffix = '%', Callback = function(Value)
+            if not Ready then return end;
+            Library:SetTransparency(Value / 100);
+            Save();
+        end });
+
     Box:AddDropdown('ZenoThemeFont', { Text = 'Font', Values = Fonts, Default = 'Code', Callback = function(Name)
         if not Ready or not Name then return end;
         FontName = Name;
@@ -3114,6 +3139,7 @@ function Library:BuildThemeSection(Tab, Folder)
     Box:AddButton({ Text = 'Reset to default', Func = function()
         Apply(Library.Themes.Zeno);
         Options.ZenoThemeFont:SetValue('Code');
+        Options.ZenoThemeAlpha:SetValue(18);
         Options.ZenoThemePreset:SetValue(nil);
     end });
 
@@ -3129,6 +3155,7 @@ function Library:BuildThemeSection(Tab, Folder)
                 if Good then Theme[Key[1]] = Color end;
             end;
             Apply(Theme);
+            if tonumber(Data.Transparency) then Options.ZenoThemeAlpha:SetValue(Data.Transparency * 100) end;
             if table.find(Fonts, Data.Font) then Options.ZenoThemeFont:SetValue(Data.Font) end;
         end;
     end;
@@ -3822,7 +3849,7 @@ function Library:CreateWindow(...)
 
     local Outer = Library:Create('Frame', {
         AnchorPoint = Config.AnchorPoint,
-        BackgroundColor3 = Color3.new(0, 0, 0);
+        BackgroundTransparency = 1;
         BorderSizePixel = 0;
         Position = Config.Position,
         Size = Config.Size,
@@ -3847,6 +3874,9 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'MainColor';
         BorderColor3 = 'OutlineColor';
     });
+
+    Inner.BackgroundTransparency = Library.Transparency;
+    Library.Panel = Inner;
 
     local WindowLabel = Library:CreateLabel({
         Position = UDim2.new(0, 9, 0, 0);
@@ -3905,6 +3935,7 @@ function Library:CreateWindow(...)
     end);
 
     local MainSectionOuter = Library:Create('Frame', {
+        BackgroundTransparency = 1;
         BackgroundColor3 = Library.MainColor;
         BorderColor3 = Library.OutlineColor;
         Position = UDim2.new(0, 8, 0, 25);
@@ -4103,19 +4134,25 @@ function Library:CreateWindow(...)
                 Parent = Info.Side == 1 and LeftSide or RightSide;
             });
 
-            local Border = Library:Create('Frame', {
-                BackgroundColor3 = Library.MainColor;
-                BorderColor3 = Library.OutlineColor;
-                Position = UDim2.new(0, 1, 0, 8);
-                Size = UDim2.new(1, -2, 1, -10);
-                ZIndex = 3;
-                Parent = BoxOuter;
-            });
+            local TitleWidth = Library:GetTextBounds(Info.Name, Library.Font, 14) + 8;
 
-            Library:AddToRegistry(Border, {
-                BackgroundColor3 = 'MainColor';
-                BorderColor3 = 'OutlineColor';
-            });
+            local function Line(Position, Size)
+                local Part = Library:Create('Frame', {
+                    BackgroundColor3 = Library.OutlineColor;
+                    BorderSizePixel = 0;
+                    Position = Position;
+                    Size = Size;
+                    ZIndex = 3;
+                    Parent = BoxOuter;
+                });
+                Library:AddToRegistry(Part, { BackgroundColor3 = 'OutlineColor' });
+            end;
+
+            Line(UDim2.new(0, 1, 0, 8), UDim2.new(0, 1, 1, -10));
+            Line(UDim2.new(1, -2, 0, 8), UDim2.new(0, 1, 1, -10));
+            Line(UDim2.new(0, 1, 1, -3), UDim2.new(1, -2, 0, 1));
+            Line(UDim2.new(0, 1, 0, 8), UDim2.new(0, 10, 0, 1));
+            Line(UDim2.new(0, 11 + TitleWidth, 0, 8), UDim2.new(1, -(12 + TitleWidth), 0, 1));
 
             local BoxInner = Library:Create('Frame', {
                 BackgroundTransparency = 1;
@@ -4124,18 +4161,14 @@ function Library:CreateWindow(...)
                 Parent = BoxOuter;
             });
 
-            local GroupboxLabel = Library:CreateLabel({
-                BackgroundColor3 = Library.MainColor;
-                BackgroundTransparency = 0;
-                BorderSizePixel = 0;
-                Size = UDim2.new(0, Library:GetTextBounds(Info.Name, Library.Font, 14) + 8, 0, 14);
-                Position = UDim2.new(0, 12, 0, 1);
+            Library:CreateLabel({
+                Size = UDim2.new(0, TitleWidth, 0, 14);
+                Position = UDim2.new(0, 11, 0, 1);
                 TextSize = 14;
                 Text = Info.Name;
                 ZIndex = 5;
                 Parent = BoxInner;
             });
-            Library.RegistryMap[GroupboxLabel].Properties.BackgroundColor3 = 'MainColor';
 
             local Container = Library:Create('Frame', {
                 BackgroundTransparency = 1;
@@ -4523,6 +4556,10 @@ function Library:CreateWindow(...)
             if (not Cache) then
                 Cache = {};
                 TransparencyCache[Desc] = Cache;
+            end;
+
+            if Desc == Library.Panel then
+                Cache.BackgroundTransparency = Library.Transparency;
             end;
 
             for _, Prop in next, Properties do
