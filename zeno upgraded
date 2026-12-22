@@ -382,117 +382,26 @@ function Library:Hover(Region, Enter, Leave)
     Region.MouseLeave:Connect(Leave);
 end;
 
--- a small ghost sitting on the window's top right corner
-function Library:CreateMascot(Parent, ImageId)
-    local Holder = Library:Create('Frame', {
-        BackgroundTransparency = 1;
-        Position = UDim2.new(1, -76, 0, -40);
-        Size = UDim2.fromOffset(56, 52);
-        ZIndex = 20;
-        Parent = Parent;
-    });
-    local Pop = Library:Create('UIScale', { Parent = Holder });
-    local Body = Library:Create('Frame', {
-        BackgroundTransparency = 1;
-        Size = UDim2.fromScale(1, 1);
-        ZIndex = 20;
-        Parent = Holder;
-    });
-
-    local function Shape(X, Y, W, H, Color, Round, ZIndex)
+-- a 1px outline around Parent, Inset pixels in from its edge
+function Library:Outline(Parent, ColorName, Inset, ZIndex)
+    local I = Inset;
+    local Sides = {
+        { UDim2.new(0, I, 0, I), UDim2.new(1, -2 * I, 0, 1) },
+        { UDim2.new(0, I, 1, -I - 1), UDim2.new(1, -2 * I, 0, 1) },
+        { UDim2.new(0, I, 0, I), UDim2.new(0, 1, 1, -2 * I) },
+        { UDim2.new(1, -I - 1, 0, I), UDim2.new(0, 1, 1, -2 * I) },
+    };
+    for _, Side in next, Sides do
         local Part = Library:Create('Frame', {
-            BackgroundColor3 = typeof(Color) == 'Color3' and Color or Library.AccentColor;
+            BackgroundColor3 = Library[ColorName];
             BorderSizePixel = 0;
-            Position = UDim2.fromOffset(X, Y);
-            Size = UDim2.fromOffset(W, H);
+            Position = Side[1];
+            Size = Side[2];
             ZIndex = ZIndex;
-            Parent = Body;
+            Parent = Parent;
         });
-        Library:Create('UICorner', { CornerRadius = Round or UDim.new(1, 0); Parent = Part });
-        if Color == 'Accent' then
-            Library:AddToRegistry(Part, { BackgroundColor3 = 'AccentColor' });
-        end;
-        return Part;
+        Library:AddToRegistry(Part, { BackgroundColor3 = ColorName });
     end;
-
-    local Eyes = {};
-    if ImageId then
-        Library:Create('ImageLabel', {
-            BackgroundTransparency = 1;
-            Image = ImageId;
-            ScaleType = Enum.ScaleType.Fit;
-            Size = UDim2.fromScale(1, 1);
-            ZIndex = 21;
-            Parent = Body;
-        });
-    else
-        local Dark, White = Color3.fromRGB(24, 14, 38), Color3.new(1, 1, 1);
-        -- curl on top of the head
-        Shape(30, 0, 10, 10, 'Accent', nil, 20);
-        Shape(38, -3, 6, 6, 'Accent', nil, 20);
-        -- round head, soft bottom, two hands and two dangling feet
-        Shape(8, 5, 40, 36, 'Accent', UDim.new(0.5, 0), 21);
-        Shape(8, 24, 40, 17, 'Accent', UDim.new(0, 7), 21);
-        Shape(2, 27, 10, 10, 'Accent', nil, 22);
-        Shape(44, 27, 10, 10, 'Accent', nil, 22);
-        Shape(15, 36, 9, 13, 'Accent', nil, 21);
-        Shape(32, 36, 9, 13, 'Accent', nil, 21);
-        -- face
-        for _, X in next, { 16, 30 } do
-            local Eye = Shape(X, 15, 11, 13, White, nil, 23);
-            Library:Create('Frame', {
-                BackgroundColor3 = Dark; BorderSizePixel = 0;
-                Position = UDim2.new(0.25, 0, 0.3, 0); Size = UDim2.new(0.55, 0, 0.6, 0);
-                ZIndex = 24; Parent = Eye;
-            });
-            table.insert(Eyes, Eye);
-        end;
-        for _, Eye in next, Eyes do
-            local Pupil = Eye:FindFirstChildOfClass('Frame');
-            Library:Create('UICorner', { CornerRadius = UDim.new(1, 0); Parent = Pupil });
-        end;
-        Shape(12, 28, 6, 3, Color3.fromRGB(255, 130, 190), nil, 23);
-        Shape(39, 28, 6, 3, Color3.fromRGB(255, 130, 190), nil, 23);
-        Shape(25, 30, 7, 4, Dark, nil, 23);
-    end;
-
-    -- float gently, blink now and then, hop when clicked
-    TweenService:Create(Body, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-        { Position = UDim2.fromOffset(0, -3) }):Play();
-
-    task.spawn(function()
-        while Holder.Parent do
-            task.wait(2.5 + math.random() * 3);
-            for _, Eye in next, Eyes do
-                Eye.ClipsDescendants = true;
-                Eye.Size = UDim2.fromOffset(11, 2);
-                Eye.Position = UDim2.fromOffset(Eye.Position.X.Offset, 21);
-                local Pupil = Eye:FindFirstChildOfClass('Frame');
-                if Pupil then Pupil.Visible = false end;
-            end;
-            task.wait(0.13);
-            for _, Eye in next, Eyes do
-                Eye.Size = UDim2.fromOffset(11, 13);
-                Eye.Position = UDim2.fromOffset(Eye.Position.X.Offset, 15);
-                local Pupil = Eye:FindFirstChildOfClass('Frame');
-                if Pupil then Pupil.Visible = true end;
-            end;
-        end;
-    end);
-
-    local Click = Library:Create('TextButton', {
-        BackgroundTransparency = 1; Text = '';
-        Size = UDim2.fromScale(1, 1); ZIndex = 30; Parent = Holder;
-    });
-    Click.Activated:Connect(function()
-        Pop.Scale = 1.25;
-        TweenService:Create(Pop, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play();
-    end);
-    Library:Hover(Click, function() Library:Glide(Pop, { Scale = 1.1 }) end,
-        function() Library:Glide(Pop, { Scale = 1 }) end);
-
-    Library.Mascot = Holder;
-    return Holder;
 end;
 
 function Library:GetDarkerColor(Color)
@@ -3220,8 +3129,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
         task.delay(1, function()
             Pending = false;
-            local Data = { Font = FontName, Transparency = Library.Transparency,
-                Mascot = not Library.Mascot or Library.Mascot.Visible };
+            local Data = { Font = FontName, Transparency = Library.Transparency };
             for _, Key in next, ThemeKeys do
                 Data[Key[1]] = Library[Key[1]]:ToHex();
             end;
@@ -3268,12 +3176,6 @@ function Library:BuildThemeSection(Tab, Folder)
             Save();
         end });
 
-    Box:AddToggle('ZenoThemeMascot', { Text = 'Mascot', Default = true, Callback = function(Value)
-        if not Ready or not Library.Mascot then return end;
-        Library.Mascot.Visible = Value;
-        Save();
-    end });
-
     Box:AddDropdown('ZenoThemeFont', { Text = 'Font', Values = Fonts, Default = 'Code', Callback = function(Name)
         if not Ready or not Name then return end;
         FontName = Name;
@@ -3300,7 +3202,6 @@ function Library:BuildThemeSection(Tab, Folder)
                 if Good then Theme[Key[1]] = Color end;
             end;
             Apply(Theme);
-            if Data.Mascot == false then Toggles.ZenoThemeMascot:SetValue(false) end;
             if tonumber(Data.Transparency) then Options.ZenoThemeAlpha:SetValue(Data.Transparency * 100) end;
             if table.find(Fonts, Data.Font) then Options.ZenoThemeFont:SetValue(Data.Font) end;
         end;
@@ -4041,8 +3942,11 @@ function Library:CreateWindow(...)
         Parent = TopBar;
     });
 
+    Library:Outline(Outer, 'Black', 0, 6);
+    Library:Outline(Outer, 'AccentColor', 1, 6);
+    Library:Outline(Outer, 'OutlineColor', 2, 6);
+
     local OpenScale = Library:Create('UIScale', { Parent = Outer });
-    Library:CreateMascot(Outer, Config.MascotImage);
 
     local WindowLabel = Library:CreateLabel({
         Position = UDim2.new(0, 9, 0, 0);
@@ -4053,8 +3957,23 @@ function Library:CreateWindow(...)
         ZIndex = 3;
         Parent = Inner;
     });
-    WindowLabel.TextColor3 = Library.AccentColor;
-    Library.RegistryMap[WindowLabel].Properties.TextColor3 = 'AccentColor';
+    WindowLabel.TextColor3 = Color3.new(1, 1, 1);
+    Library:RemoveFromRegistry(WindowLabel);
+
+    local TitleShine = Library:Create('UIGradient', { Parent = WindowLabel });
+    Library:GiveSignal(RenderStepped:Connect(function()
+        local H, S, V = Color3.toHSV(Library.AccentColor);
+        local Time = os.clock() * 0.35;
+        local Keys = {};
+        -- hue swings either side of the accent, with a bright band running through
+        for Step = 0, 6 do
+            local Wave = math.sin((Step / 6 - Time) * math.pi * 2);
+            local Shine = math.max(Wave, 0) ^ 3;
+            Keys[#Keys + 1] = ColorSequenceKeypoint.new(Step / 6,
+                Color3.fromHSV((H + Wave * 0.11) % 1, S * (1 - Shine * 0.6), math.max(V, 0.9)));
+        end;
+        TitleShine.Color = ColorSequence.new(Keys);
+    end));
 
     local Divider = Library:CreateLabel({
         Size = UDim2.new(0, 8, 0, 26);
@@ -4114,6 +4033,9 @@ function Library:CreateWindow(...)
         BackgroundColor3 = 'MainColor';
         BorderColor3 = 'OutlineColor';
     });
+
+    Library:Outline(MainSectionOuter, 'Black', 0, 3);
+    Library:Outline(MainSectionOuter, 'OutlineColor', 1, 3);
 
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
