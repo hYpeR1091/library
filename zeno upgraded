@@ -1,31 +1,3 @@
---[[
-    Zeno Lib: based on LinoriaLib (https://github.com/violin-suzutsuki/LinoriaLib)
-    Added: Zeno theme, avatar ESP preview, touch support, search, collapsible
-    groupboxes, built-in configs, notification timer, fixes.
-
-MIT License
-
-Copyright (c) 2021 violin-suzutsuki
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-]]
-
 local InputService = game:GetService('UserInputService');
 local TextService = game:GetService('TextService');
 local CoreGui = game:GetService('CoreGui');
@@ -379,6 +351,24 @@ Library.Themes = {
         OutlineColor = Color3.fromRGB(40, 40, 44);
     };
 };
+
+do
+    local rgb = Color3.fromRGB;
+    local function Theme(Accent, Main, Background, Outline, Font)
+        return { AccentColor = Accent, MainColor = Main, BackgroundColor = Background, OutlineColor = Outline, FontColor = Font };
+    end;
+    local White, Black = rgb(255, 255, 255), rgb(0, 0, 0);
+
+    Library.Themes.Crimson = Theme(rgb(220, 45, 70), Black, Black, rgb(44, 38, 40), White);
+    Library.Themes.Ocean = Theme(rgb(40, 140, 255), rgb(8, 12, 20), rgb(5, 8, 14), rgb(32, 46, 66), White);
+    Library.Themes.Emerald = Theme(rgb(40, 200, 120), Black, Black, rgb(36, 46, 40), White);
+    Library.Themes.Amber = Theme(rgb(255, 160, 30), rgb(14, 12, 10), rgb(9, 8, 7), rgb(52, 44, 34), White);
+    Library.Themes.Rose = Theme(rgb(255, 90, 170), rgb(16, 10, 14), rgb(10, 6, 9), rgb(52, 36, 46), White);
+    Library.Themes.Grey = Theme(rgb(120, 140, 255), rgb(30, 30, 34), rgb(22, 22, 26), rgb(56, 56, 62), White);
+    Library.Themes.Light = Theme(rgb(150, 45, 230), rgb(245, 245, 248), rgb(230, 230, 236), rgb(190, 190, 200), rgb(20, 20, 24));
+end;
+
+Library.ThemeOrder = { 'Zeno', 'Crimson', 'Ocean', 'Emerald', 'Amber', 'Rose', 'Grey', 'Light' };
 
 function Library:ApplyTheme(Name)
     local Theme = Library.Themes[Name];
@@ -3000,6 +2990,117 @@ function Library:Search(Query)
     end;
 end;
 
+-- < Themes: presets, every colour and the font, remembered between runs >
+local ThemeKeys = {
+    { 'AccentColor', 'Accent' },
+    { 'MainColor', 'Window' },
+    { 'BackgroundColor', 'Sections' },
+    { 'OutlineColor', 'Borders' },
+    { 'FontColor', 'Text' },
+};
+local Fonts = { 'Code', 'Gotham', 'SourceSans', 'Ubuntu', 'RobotoMono', 'Arcade' };
+
+function Library:SetFont(Name)
+    local Ok, Font = pcall(function() return Enum.Font[Name] end);
+    if not Ok then return end;
+
+    Library.Font = Font;
+    for _, Object in next, ScreenGui:GetDescendants() do
+        if Object:IsA('TextLabel') or Object:IsA('TextBox') or Object:IsA('TextButton') then
+            Object.Font = Font;
+        end;
+    end;
+end;
+
+function Library:BuildThemeSection(Tab, Folder)
+    local Box = Tab:AddLeftGroupbox('Theme');
+    Folder = Folder or 'Zeno';
+
+    local CanSave = writefile and readfile and isfile and makefolder and isfolder;
+    local File = Folder .. '/theme.txt';
+    local HttpService = game:GetService('HttpService');
+    local Loading, Pending = true, false;
+    local FontName = 'Code';
+
+    -- colour pickers fire on every mouse move, so writes are bundled
+    local function Save()
+        if Loading or Pending or not CanSave then return end;
+        Pending = true;
+
+        task.delay(1, function()
+            Pending = false;
+            local Data = { Font = FontName };
+            for _, Key in next, ThemeKeys do
+                Data[Key[1]] = Library[Key[1]]:ToHex();
+            end;
+
+            if not isfolder(Folder) then makefolder(Folder) end;
+            writefile(File, HttpService:JSONEncode(Data));
+        end);
+    end;
+
+    local function Refresh()
+        Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
+        Library:UpdateColorsUsingRegistry();
+        Save();
+    end;
+
+    local function Apply(Theme)
+        for _, Key in next, ThemeKeys do
+            if Theme[Key[1]] then
+                Library[Key[1]] = Theme[Key[1]];
+                Options['ZenoTheme' .. Key[1]]:SetValueRGB(Theme[Key[1]]);
+            end;
+        end;
+        Refresh();
+    end;
+
+    local Ready = false;
+    Box:AddDropdown('ZenoThemePreset', { Text = 'Preset', Values = Library.ThemeOrder, AllowNull = true, Callback = function(Name)
+        if Ready and Name and Library.Themes[Name] then Apply(Library.Themes[Name]) end;
+    end });
+
+    for _, Key in next, ThemeKeys do
+        local Field, Name = Key[1], Key[2];
+        Box:AddLabel(Name .. ' color'):AddColorPicker('ZenoTheme' .. Field, { Default = Library[Field], Title = Name, Callback = function(Color)
+            if not Ready then return end;
+            Library[Field] = Color;
+            Refresh();
+        end });
+    end;
+
+    Box:AddDropdown('ZenoThemeFont', { Text = 'Font', Values = Fonts, Default = 'Code', Callback = function(Name)
+        if not Ready or not Name then return end;
+        FontName = Name;
+        Library:SetFont(Name);
+        Save();
+    end });
+
+    Box:AddButton({ Text = 'Reset to default', Func = function()
+        Apply(Library.Themes.Zeno);
+        Options.ZenoThemeFont:SetValue('Code');
+        Options.ZenoThemePreset:SetValue(nil);
+    end });
+
+    Ready = true;
+
+    -- bring back what was picked last time
+    if CanSave and isfile(File) then
+        local Ok, Data = pcall(function() return HttpService:JSONDecode(readfile(File)) end);
+        if Ok and type(Data) == 'table' then
+            local Theme = {};
+            for _, Key in next, ThemeKeys do
+                local Good, Color = pcall(Color3.fromHex, Data[Key[1]]);
+                if Good then Theme[Key[1]] = Color end;
+            end;
+            Apply(Theme);
+            if table.find(Fonts, Data.Font) then Options.ZenoThemeFont:SetValue(Data.Font) end;
+        end;
+    end;
+
+    Loading = false;
+end;
+
 -- < Configs: save every control to a file >
 function Library:BuildConfigSection(Tab, Folder)
     local Box = Tab:AddRightGroupbox('Configs');
@@ -3029,7 +3130,8 @@ function Library:BuildConfigSection(Tab, Folder)
 
     -- the config controls themselves are never saved
     local function Skip(Idx)
-        return tostring(Idx):sub(1, 7) == 'ZenoCfg';
+        Idx = tostring(Idx);
+        return Idx:sub(1, 7) == 'ZenoCfg' or Idx:sub(1, 9) == 'ZenoTheme';
     end;
 
     local function Save(Name)
@@ -3838,6 +3940,13 @@ function Library:CreateWindow(...)
             BackgroundColor3 = 'BackgroundColor';
             BorderColor3 = 'OutlineColor';
         });
+
+        Window.TabButtons = Window.TabButtons or {};
+        table.insert(Window.TabButtons, TabButton);
+        local Count = #Window.TabButtons;
+        for _, Button in next, Window.TabButtons do
+            Button.Size = UDim2.new(1 / Count, -Config.TabPadding * (Count - 1) / Count, 1, 0);
+        end;
 
         local TabButtonLabel = Library:CreateLabel({
             Position = UDim2.new(0, 0, 0, 0);
