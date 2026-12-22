@@ -1,5 +1,5 @@
 --[[
-    ZENO UI  v2.0
+    ZENO UI  v2.1
     Tall, slim menu library in Font.Code with a live avatar ESP preview. PC and mobile.
 
     local Library = loadstring(game:HttpGet("<your raw link>"))()
@@ -34,7 +34,7 @@ local env = (getgenv and getgenv()) or _G
 if env.ZenoUIUnload then pcall(env.ZenoUIUnload) end
 
 local Library = {
-    Version = "2.0",
+    Version = "2.1",
     Flags = {},
     Options = {},
     Theme = {},
@@ -51,6 +51,8 @@ local function preset(accent, accent2, background, surface, card, outline, text,
 end
 
 Library.Themes = {
+    Purple = preset(rgb(150, 45, 230), rgb(150, 45, 230), rgb(0, 0, 0), rgb(0, 0, 0), rgb(0, 0, 0),
+        rgb(40, 40, 44), rgb(235, 235, 235), rgb(170, 170, 175), rgb(255, 90, 100)),
     Amethyst = preset(rgb(146, 62, 255), rgb(226, 92, 255), rgb(9, 8, 13), rgb(24, 21, 34), rgb(15, 13, 21),
         rgb(42, 37, 58), rgb(238, 236, 246), rgb(140, 133, 164), rgb(255, 92, 110)),
     Midnight = preset(rgb(62, 124, 255), rgb(66, 214, 255), rgb(7, 10, 18), rgb(21, 28, 45), rgb(13, 18, 30),
@@ -66,11 +68,11 @@ Library.Themes = {
     Light = preset(rgb(124, 58, 237), rgb(196, 74, 232), rgb(246, 245, 250), rgb(228, 226, 236), rgb(255, 255, 255),
         rgb(208, 204, 220), rgb(28, 24, 40), rgb(104, 98, 124), rgb(204, 34, 52)),
 }
-for key, color in pairs(Library.Themes.Amethyst) do Library.Theme[key] = color end
+for key, color in pairs(Library.Themes.Purple) do Library.Theme[key] = color end
 
 local FONT = Enum.Font.Code
 local TOUCH = UIS.TouchEnabled
-local TEXT = 13
+local TEXT = 14
 local ROW = TOUCH and 28 or 22
 local REJECT = {} -- a normalizer returns this to refuse a value
 
@@ -181,13 +183,9 @@ function Library:ApplyTheme(name)
     return true
 end
 
-local function corner(object, radius)
-    return make("UICorner", { CornerRadius = UDim.new(0, radius or 5) }, object)
-end
-
-local function circle(object)
-    return make("UICorner", { CornerRadius = UDim.new(1, 0) }, object)
-end
+-- square corners everywhere: these stay so a rounded style is easy to switch back on
+local function corner() end
+local function circle() end
 
 local function stroke(object, key, transparency)
     local s = make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = transparency or 0 }, object)
@@ -376,16 +374,7 @@ local function viewport()
     return camera and camera.ViewportSize or Vector2.new(1280, 720)
 end
 
--- soft glow around a panel, drawn with strokes so no image assets are needed
-local function glow(parent, radius)
-    for i, transparency in ipairs({ 0.72, 0.85, 0.93 }) do
-        local halo = frame(parent, { BackgroundTransparency = 1, Size = UDim2.new(1, i * 4, 1, i * 4),
-            Position = UDim2.fromOffset(-i * 2, -i * 2), ZIndex = 0 })
-        corner(halo, radius + i * 2)
-        make("UIStroke", { Thickness = 2, Transparency = transparency, Color = Color3.new(1, 1, 1) }, halo)
-        gradient(halo:FindFirstChildOfClass("UIStroke"), 90)
-    end
-end
+local function glow() end
 
 ---------------------------------------------------------------------
 -- CONTROL BASE
@@ -683,48 +672,30 @@ end
 function Section:Toggle(data)
     local holder = stack(self.body, 3)
     local row = button(holder, "", { BackgroundTransparency = 1 })
-    local text = label(row, data.Name, { Size = UDim2.new(1, -34, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-
-    local track = frame(row, { Size = UDim2.fromOffset(28, 15), Position = UDim2.new(1, -28, 0.5, -7) }, "Surface")
-    circle(track)
-    local outline = stroke(track)
-    local fill = accentFrame(track, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-    circle(fill)
-    local knob = make("Frame", { Size = UDim2.fromOffset(9, 9), Position = UDim2.fromOffset(3, 3),
-        BorderSizePixel = 0, ZIndex = 2 }, track)
-    paint(knob, "BackgroundColor3", "SubText")
-    circle(knob)
+    local box = frame(row, { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(0, 1, 0.5, -7) }, "Surface")
+    local outline = stroke(box)
+    local text = label(row, data.Name, { Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0),
+        TextTruncate = Enum.TextTruncate.AtEnd })
 
     local control = newControl(data, holder, "toggle", data.Default == true, function(v) return v == true end)
-    control._show = function()
-        local on = control.Value
-        animate(fill, { BackgroundTransparency = on and 0 or 1 })
-        animate(knob, { Position = UDim2.fromOffset(on and 16 or 3, 3) })
-        if on then
-            unpaint(knob, "BackgroundColor3")
-            animate(knob, { BackgroundColor3 = Color3.new(1, 1, 1) })
-        else
-            tint(knob, "BackgroundColor3", "SubText")
-        end
-        if not data.Risky then tint(text, "TextColor3", on and "Text" or "SubText") end
-    end
+    control._show = function() paint(box, "BackgroundColor3", control.Value and "Accent" or "Surface") end
     if data.Risky then paint(text, "TextColor3", "Risky") end
     hover(row, outline)
     Library:Connect(row.Activated, function() control:Set(not control.Value) end)
     control._show()
 
-    local used = 34
+    local used = 0
     function control.Colorpicker(_, sub)
         local picker = colorPicker(self, holder, row, sub, used)
         used += 24
-        text.Size = UDim2.new(1, -used - 4, 1, 0)
+        text.Size = UDim2.new(1, -used - 26, 1, 0)
         return picker
     end
     function control.Keybind(_, sub)
         sub.Name = sub.Name or data.Name
         local bind = keybind(self, holder, row, sub, used, control)
         used += 50
-        text.Size = UDim2.new(1, -used - 4, 1, 0)
+        text.Size = UDim2.new(1, -used - 26, 1, 0)
         return bind
     end
     return self:_track(control, data)
@@ -741,45 +712,23 @@ function Section:Slider(data)
         return math.clamp(math.floor((v - min) / step + 0.5) * step + min, min, max)
     end
 
-    local holder = stack(self.body, 0)
-    local head = frame(holder, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW - 4) })
-    label(head, data.Name, { Size = UDim2.new(1, -54, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-    local typed = make("TextBox", { Size = UDim2.new(0, 52, 1, 0), Position = UDim2.new(1, -52, 0, 0),
-        BackgroundTransparency = 1, Font = FONT, TextSize = 12, Text = "", ClearTextOnFocus = false,
-        TextXAlignment = Enum.TextXAlignment.Right }, head)
-    paint(typed, "TextColor3", "SubText")
-
-    -- a tall invisible hit area around a slim rail, easy to grab on phones
-    local hit = button(holder, "", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW - 6) })
-    local rail = frame(hit, { Size = UDim2.new(1, -10, 0, 5), Position = UDim2.new(0, 5, 0.5, -2) }, "Surface")
-    circle(rail)
-    local fill = accentFrame(rail, { Size = UDim2.fromScale(0, 1) })
-    circle(fill)
-    local knob = make("Frame", { Size = UDim2.fromOffset(11, 11), AnchorPoint = Vector2.new(0.5, 0.5),
-        BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, rail)
-    circle(knob)
-    local ring = stroke(knob, "Accent")
-    ring.Thickness = 2
+    local holder = stack(self.body, 2)
+    label(holder, data.Name, { Size = UDim2.new(1, 0, 0, ROW - 4), TextTruncate = Enum.TextTruncate.AtEnd })
+    local bar = button(holder, "", { Size = UDim2.new(1, 0, 0, ROW - 4) })
+    stroke(bar)
+    local fill = frame(bar, { Size = UDim2.fromScale(0, 1) }, "Accent")
+    local text = label(bar, "", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center,
+        TextStrokeTransparency = 0.3, ZIndex = 2 })
 
     local control = newControl(data, holder, "slider", snap(data.Default or min), snap)
     local decimals = math.max(0, math.ceil(-math.log10(step) - 1e-9))
     local function format(v) return string.format("%." .. decimals .. "f", v) .. suffix end
     control._show = function()
-        local r = math.clamp((control.Value - min) / math.max(max - min, 1e-9), 0, 1)
-        animate(fill, { Size = UDim2.fromScale(r, 1) }, 0.08)
-        animate(knob, { Position = UDim2.fromScale(r, 0.5) }, 0.08)
-        typed.Text = format(control.Value)
+        fill.Size = UDim2.fromScale(math.clamp((control.Value - min) / math.max(max - min, 1e-9), 0, 1), 1)
+        text.Text = format(control.Value) .. "/" .. format(max)
     end
-    drag(hit, function(p)
-        animate(knob, { Size = UDim2.fromOffset(13, 13) }, 0.1)
-        control:Set(min + (max - min) * math.clamp((p.X - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1), 0, 1))
-    end, function()
-        animate(knob, { Size = UDim2.fromOffset(11, 11) }, 0.1)
-    end)
-    -- click the number on the right to type an exact value
-    Library:Connect(typed.FocusLost, function()
-        control:Set(tonumber(string.match(typed.Text, "-?[%d%.]+")))
-        control._show()
+    drag(bar, function(p)
+        control:Set(min + (max - min) * math.clamp((p.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1))
     end)
     control._show()
     return self:_track(control, data)
@@ -864,7 +813,7 @@ local function selection(section, data, isList)
     end
     local function open(state)
         menu.holder.Visible = state
-        arrow.Text = state and "^" or "v"
+        arrow.Text = state and "▲" or "▼"
     end
     local function pick(name)
         if multi then
@@ -886,7 +835,7 @@ local function selection(section, data, isList)
         hover(head, stroke(head))
         current = label(head, "", { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -30, 1, 0),
             TextTruncate = Enum.TextTruncate.AtEnd })
-        arrow = muted(head, "v", { Position = UDim2.new(1, -20, 0, 0), Size = UDim2.new(0, 12, 1, 0),
+        arrow = label(head, "▼", { Position = UDim2.new(1, -20, 0, 0), Size = UDim2.new(0, 12, 1, 0),
             TextXAlignment = Enum.TextXAlignment.Center })
     end
     menu = optionList(holder, isList and (data.Size or 160) or ROW * 7, multi, isSelected, pick)
@@ -1097,19 +1046,13 @@ local function card(column)
     return box
 end
 
--- clickable header: collapses whatever is returned in content
+-- title row; click it to fold the group away
 local function cardHeader(box, name, content)
-    local head = button(box, "", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 1 })
-    local mark = accentFrame(head, { Size = UDim2.fromOffset(3, 12), Position = UDim2.fromOffset(8, 8) }, 90)
-    circle(mark)
-    label(head, name, { Position = UDim2.fromOffset(17, 0), Size = UDim2.new(1, -40, 1, 0),
+    accentFrame(box, { Size = UDim2.new(1, 0, 0, 2), LayoutOrder = 0 })
+    local head = button(box, "", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 1 })
+    label(head, name, { Position = UDim2.fromOffset(7, 0), Size = UDim2.new(1, -14, 1, 0),
         TextTruncate = Enum.TextTruncate.AtEnd })
-    local sign = muted(head, "-", { Position = UDim2.new(1, -20, 0, 0), Size = UDim2.new(0, 12, 1, 0),
-        TextXAlignment = Enum.TextXAlignment.Center })
-    Library:Connect(head.Activated, function()
-        content.Visible = not content.Visible
-        sign.Text = content.Visible and "-" or "+"
-    end)
+    Library:Connect(head.Activated, function() content.Visible = not content.Visible end)
 end
 
 function Page:_column(side)
@@ -1118,9 +1061,9 @@ end
 
 function Page:Section(data)
     local box = card(self:_column(data.Side))
-    local content = stack(box, 4)
+    local content = stack(box, 3)
     content.LayoutOrder = 2
-    make("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9), PaddingBottom = UDim.new(0, 9) }, content)
+    make("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), PaddingBottom = UDim.new(0, 8) }, content)
     cardHeader(box, data.Name, content)
     sections[#sections + 1] = { box = box, window = self.window }
     return setmetatable({ body = content, box = box, window = self.window }, Section)
@@ -1129,6 +1072,7 @@ end
 -- several sections sharing one card, switched by small tabs
 function Page:Tabbox(data)
     local box = card(self:_column(data and data.Side))
+    accentFrame(box, { Size = UDim2.new(1, 0, 0, 2), LayoutOrder = 0 })
     local bar = frame(box, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW + 8), LayoutOrder = 1 })
     pad(bar, 4)
     list(bar, 4, true)
@@ -1159,14 +1103,6 @@ end
 ---------------------------------------------------------------------
 -- WINDOW
 ---------------------------------------------------------------------
-function Window:_layoutTabs()
-    local n = #self.pages
-    for i, p in ipairs(self.pages) do
-        p.tab.Size = UDim2.new(1 / n, 0, 1, 0)
-        p.tab.Position = UDim2.new((i - 1) / n, 0, 0, 0)
-    end
-end
-
 function Window:SelectPage(page)
     if type(page) == "string" then
         for _, p in ipairs(self.pages) do
@@ -1174,25 +1110,20 @@ function Window:SelectPage(page)
         end
     end
     if type(page) ~= "table" then return end
-    local index = 1
-    for i, p in ipairs(self.pages) do
+    for _, p in ipairs(self.pages) do
         local on = p == page
-        if on then index = i end
         p.root.Visible = on
-        tint(p.tab, "TextColor3", on and "Text" or "SubText")
-    end
-    local n = #self.pages
-    animate(self.indicator, { Position = UDim2.new((index - 1) / n, 8, 1, -2), Size = UDim2.new(1 / n, -16, 0, 2) }, 0.25)
-    if page ~= self.page then
-        page.root.Position = UDim2.fromOffset(0, 10)
-        animate(page.root, { Position = UDim2.fromOffset(0, 0) }, 0.22)
+        p.line.Visible = on
     end
     self.page = page
     if self.preview then self.preview.panel.Visible = self.preview.page == page and not self.minimized end
 end
 
 function Window:Page(data)
-    local tab = button(self.tabs, data.Name, { BackgroundTransparency = 1, TextTruncate = Enum.TextTruncate.AtEnd })
+    local tab = button(self.tabs, data.Name, { Size = UDim2.fromOffset(#data.Name * 8 + 22, 26), LayoutOrder = #self.pages + 1,
+        TextSize = 15 })
+    stroke(tab)
+    local line = accentFrame(tab, { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.fromOffset(0, -1) })
     local root = frame(self.body, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false })
 
     local count = data.Columns or 2
@@ -1204,9 +1135,8 @@ function Window:Page(data)
         columns[i] = column
     end
 
-    local page = setmetatable({ name = data.Name, tab = tab, root = root, columns = columns, window = self }, Page)
+    local page = setmetatable({ name = data.Name, tab = tab, line = line, root = root, columns = columns, window = self }, Page)
     self.pages[#self.pages + 1] = page
-    self:_layoutTabs()
     Library:Connect(tab.Activated, function() self:SelectPage(page) end)
     self:SelectPage(self.page or page)
     return page
@@ -1215,13 +1145,7 @@ end
 function Window:SetOpen(open)
     self.IsOpen = open
     if tooltip then tooltip.Visible = false end
-    if open then
-        self.main.Visible = true
-        self.scale.Scale = self.baseScale * 0.94
-        animate(self.scale, { Scale = self.baseScale }, 0.2, Enum.EasingStyle.Back)
-    else
-        self.main.Visible = false
-    end
+    self.main.Visible = open
 end
 
 function Window:Toggle() self:SetOpen(not self.IsOpen) end
@@ -1232,7 +1156,7 @@ function Window:SetMinimized(minimized)
     self.minimized = minimized
     self.content.Visible = not minimized
     self.grip.Visible = not minimized
-    animate(self.main, { Size = UDim2.fromOffset(self.size.X, minimized and 46 or self.size.Y) }, 0.2)
+    self.main.Size = UDim2.fromOffset(self.size.X, minimized and 30 or self.size.Y)
     if self.preview then self.preview.panel.Visible = not minimized and self.preview.page == self.page end
 end
 
@@ -1288,8 +1212,7 @@ function Window:Preview(page, data)
     local panel = frame(self.main, { Position = UDim2.new(1, 12, 0, 0), Size = UDim2.new(0, width, 1, 0),
         Visible = self.page == page }, "Background")
     corner(panel, 9)
-    stroke(panel, "Outline")
-    glow(panel, 9)
+    stroke(panel, "Accent")
     local line = accentFrame(panel, { Size = UDim2.new(1, -24, 0, 2), Position = UDim2.fromOffset(12, 0) })
     circle(line)
     label(panel, data.Name or "Preview", { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 2) })
@@ -1691,81 +1614,42 @@ local function intro(name, done)
     end)
 end
 
--- data: Name, SubTitle, Size (Vector2), Intro (false to skip)
+-- data: Name, Size (Vector2), Intro (true for a loading card)
 function Library:Window(data)
     data = data or {}
     ensureScreen()
-    local size = data.Size or Vector2.new(500, 680) -- tall and slim
+    local size = data.Size or Vector2.new(500, 660) -- tall and slim
 
     local main = frame(screen, { Size = UDim2.fromOffset(size.X, size.Y), Active = true }, "Background")
-    corner(main, 9)
-    stroke(main, "Outline")
-    glow(main, 9)
+    stroke(main, "Accent")
     local scale = make("UIScale", {}, main)
     -- an invisible modal button frees the mouse in first person while the menu is open
     make("TextButton", { Modal = true, Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0) }, main)
 
-    -- header
-    local header = button(main, "", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1 })
+    local header = button(main, "", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 })
     draggable(header, main)
-    local logo = accentFrame(header, { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(12, 11) }, 45)
-    corner(logo, 6)
-    make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Font = FONT, TextSize = 16,
-        Text = string.upper(string.sub(data.Name or "Z", 1, 1)), TextColor3 = Color3.new(1, 1, 1) }, logo)
-    local title = label(header, data.Name or "Zeno", { Position = UDim2.fromOffset(46, 8),
-        Size = UDim2.new(1, -230, 0, 17), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd })
-    muted(header, data.SubTitle or ("zeno ui " .. Library.Version), { Position = UDim2.fromOffset(46, 24),
-        Size = UDim2.new(1, -230, 0, 13), TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd })
+    local title = label(header, data.Name or "Zeno", { Size = UDim2.new(1, -12, 1, 0), Position = UDim2.fromOffset(6, 0),
+        TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd })
 
-    local search = input(main, "", "search", { Position = UDim2.new(1, -172, 0, 12), Size = UDim2.fromOffset(104, 22),
-        TextSize = 12 })
-    local function headerButton(text, x)
-        local b = button(main, text, { Position = UDim2.new(1, x, 0, 12), Size = UDim2.fromOffset(22, 22) })
-        corner(b)
-        hover(b, stroke(b))
-        return b
-    end
-    local minimize = headerButton("-", -60)
-    local close = headerButton("x", -34)
+    local content = frame(main, { Position = UDim2.fromOffset(8, 30), Size = UDim2.new(1, -16, 1, -38) })
+    stroke(content)
+    local tabs = scroller(content, { Position = UDim2.fromOffset(9, 8), Size = UDim2.new(1, -18, 0, 28) })
+    tabs.ScrollBarThickness, tabs.AutomaticCanvasSize = 0, Enum.AutomaticSize.X
+    tabs.ScrollingDirection = Enum.ScrollingDirection.X
+    pad(tabs, 1)
+    list(tabs, 6, true)
+    local panel = frame(content, { Position = UDim2.fromOffset(9, 36), Size = UDim2.new(1, -18, 1, -45) })
+    stroke(panel)
+    local body = frame(panel, { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 8),
+        Size = UDim2.new(1, -12, 1, -16), ClipsDescendants = true })
 
-    local content = frame(main, { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 1, -46) })
-    local line = accentFrame(content, { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.fromOffset(12, 0) })
-    local shimmer = line:FindFirstChildOfClass("UIGradient")
-
-    local tabBar = frame(content, { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 30) })
-    local tabs = frame(tabBar, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-    local indicator = accentFrame(tabBar, { Size = UDim2.new(0, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2) })
-    circle(indicator)
-    local body = frame(content, { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 42),
-        Size = UDim2.new(1, -16, 1, -80), ClipsDescendants = true })
-
-    -- footer: who is using it, and fps
-    local footer = frame(content, { Position = UDim2.new(0, 8, 1, -34), Size = UDim2.new(1, -16, 0, 27) }, "Card")
-    corner(footer, 6)
-    stroke(footer)
-    local face = make("ImageLabel", { BorderSizePixel = 0, Size = UDim2.fromOffset(19, 19), Position = UDim2.fromOffset(5, 4) }, footer)
-    paint(face, "BackgroundColor3", "Surface")
-    circle(face)
-    label(footer, Players.LocalPlayer.DisplayName, { Position = UDim2.fromOffset(30, 0), Size = UDim2.new(0.6, -30, 1, 0),
-        TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd })
-    local stats = muted(footer, "", { Position = UDim2.new(0.6, 0, 0, 0), Size = UDim2.new(0.4, -22, 1, 0),
-        TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right })
-    task.spawn(function()
-        local ok, image = pcall(function()
-            return Players:GetUserThumbnailAsync(Players.LocalPlayer.UserId,
-                Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
-        end)
-        if ok and face.Parent then face.Image = image end
-    end)
-
-    local grip = button(content, "", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -11),
-        Size = UDim2.fromOffset(TOUCH and 18 or 11, TOUCH and 18 or 11), BackgroundTransparency = 1 })
-    local mark = muted(grip, "//", { Size = UDim2.fromScale(1, 1), TextSize = TOUCH and 14 or 10,
-        TextXAlignment = Enum.TextXAlignment.Center })
-    paint(mark, "TextColor3", "Accent")
+    -- small corner handle for resizing
+    local grip = button(main, "", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+        Size = UDim2.fromOffset(TOUCH and 18 or 8, TOUCH and 18 or 8) })
+    paint(grip, "BackgroundColor3", "Accent")
 
     local window = setmetatable({
-        IsOpen = true, main = main, content = content, tabs = tabs, indicator = indicator, body = body,
+        IsOpen = true, main = main, content = content, tabs = tabs, body = body,
         title = title, grip = grip, scale = scale, baseScale = 1, size = size, pages = {}, minimized = false,
     }, Window)
     window:_fit()
@@ -1777,35 +1661,15 @@ function Library:Window(data)
         window.size = Vector2.new(math.max(420, original.X + delta.X), math.max(380, original.Y + delta.Y))
         main.Size = UDim2.fromOffset(window.size.X, window.size.Y)
     end)
-    Library:Connect(search:GetPropertyChangedSignal("Text"), function() window:_search(search.Text) end)
-    Library:Connect(minimize.Activated, function() window:SetMinimized(not window.minimized) end)
-    Library:Connect(close.Activated, function()
-        window:SetOpen(false)
-        if not TOUCH then Library:Notify("Menu hidden. Press " .. keyName(Library.MenuKeybind) .. " to open it.", 3) end
-    end)
     Library:Connect(UIS.InputBegan, function(i)
         if capturing or UIS:GetFocusedTextBox() then return end
         if matches(Library.MenuKeybind, i) then window:Toggle() end
-    end)
-
-    -- slow shimmer along the accent line, and the fps readout
-    local frames, since = 0, os.clock()
-    Library:Connect(RunService.RenderStepped, function()
-        frames += 1
-        if not main.Visible then return end
-        shimmer.Offset = Vector2.new(math.sin(os.clock() * 1.4) * 0.5, 0)
-        local passed = os.clock() - since
-        if passed >= 0.5 then
-            stats.Text = math.floor(frames / passed + 0.5) .. " fps"
-            frames, since = 0, os.clock()
-        end
     end)
 
     if TOUCH then
         -- floating open button for phones, can be dragged out of the way
         local open = button(screen, "MENU", { Size = UDim2.fromOffset(54, 54), Position = UDim2.new(1, -70, 0.3, 0) })
         stroke(open, "Accent")
-        circle(open)
         local moved, from, origin = false, nil, nil
         drag(open, function(position, isStart)
             if isStart then moved, from, origin = false, position, open.Position end
@@ -1819,7 +1683,7 @@ function Library:Window(data)
         end)
     end
 
-    if data.Intro ~= false then
+    if data.Intro then
         main.Visible = false
         intro(data.Name or "Zeno", function()
             if not Library.Unloaded and window.IsOpen then window:SetOpen(true) end
@@ -2058,7 +1922,7 @@ function Window:SettingsPage(name)
     local names = {}
     for n in pairs(Library.Themes) do names[#names + 1] = n end
     table.sort(names)
-    theme:Dropdown({ Name = "Preset", Items = names, Default = "Amethyst", Ignore = true,
+    theme:Dropdown({ Name = "Preset", Items = names, Default = "Purple", Ignore = true,
         Callback = function(n) Library:ApplyTheme(n) end })
     for _, key in ipairs({ "Accent", "Accent2", "Background", "Card", "Surface", "Outline", "Text", "SubText" }) do
         pickers[key] = theme:Colorpicker({ Name = key, Default = Library.Theme[key], Ignore = true,
