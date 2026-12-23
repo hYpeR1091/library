@@ -1,6 +1,6 @@
 --[[
     Zeno Lib: based on LinoriaLib (https://github.com/violin-suzutsuki/LinoriaLib)
-    Christmas edition: lights, snow, candy cane, icicles, santa hat.
+    Christmas edition: lights, snow, santa hat.
     Added: Zeno theme, avatar ESP preview, touch support, search, collapsible
     groupboxes, built-in configs, themes, notification timer, fixes.
 
@@ -3210,7 +3210,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
     Box:AddButton({ Text = 'Reset to default', Func = function()
         Apply(Library.Themes.Christmas);
-        Options.ZenoXmasAmount:SetValue(45);
+        Options.ZenoXmasAmount:SetValue(30);
         Toggles.ZenoXmasSnow:SetValue(true);
         Toggles.ZenoXmasDecor:SetValue(true);
         Options.ZenoThemeFont:SetValue('Code');
@@ -3506,10 +3506,10 @@ function Library:Notify(Text, Time)
     end);
 end;
 
--- < Christmas: lights, snow, candy cane, icicles and a hat, all made from frames >
+-- < Christmas: lights, snow and a hat, all made from frames >
 Library.Snow = true;
 Library.Decor = true;
-Library.SnowAmount = 45;
+Library.SnowAmount = 30;
 
 do
     local rgb = Color3.fromRGB;
@@ -3544,57 +3544,42 @@ do
 
     function Library:Decorate(Outer, Inner, Avatar, Width)
         local Decor = Holder(Outer, 7);
-        local Sky = Holder(Inner, 20, true);
+        local Sky = Holder(Inner, 1, true); -- behind every control
 
-        -- candy cane along the top, slowly sliding
-        local Cane = Library:Create('Frame', {
-            BackgroundColor3 = White;
-            BorderSizePixel = 0;
-            Size = UDim2.new(1, 0, 0, 3);
-            ClipsDescendants = true;
-            ZIndex = 5;
-            Parent = Inner;
-        });
-        local Stripes = Holder(Cane, 5);
-        for Index = -1, math.ceil(Width / 16) + 1 do
-            Piece(Stripes, Red, UDim2.fromOffset(Index * 16, 0), UDim2.new(0, 8, 1, 0), 6);
-        end;
-
-        -- string of lights above the window
+        -- string of lights hanging in smooth loops above the window
         local Lights = {};
-        local Count = math.floor(Width / 30);
-        for Index = 0, Count - 1 do
-            local X = (Index + 0.5) / Count;
-            local Sag = Index % 2 == 0 and 0 or 2;
-            Piece(Decor, rgb(20, 45, 30), UDim2.new(Index / Count, 0, 0, -9 + Sag), UDim2.new(1 / Count, 1, 0, 1), 7);
-            Piece(Decor, rgb(70, 75, 80), UDim2.new(X, -2, 0, -8 + Sag), UDim2.fromOffset(4, 3), 8);
-            local Color = Bulbs[Index % #Bulbs + 1];
-            local Glow = Piece(Decor, Color, UDim2.new(X, -6, 0, -8 + Sag), UDim2.fromOffset(12, 13), 7, true);
-            Glow.BackgroundTransparency = 0.8;
-            Lights[#Lights + 1] = { Color = Color; Glow = Glow; Bulb = Piece(Decor, Color, UDim2.new(X, -3, 0, -5 + Sag), UDim2.fromOffset(6, 8), 8, true) };
+        local Swags = math.max(1, math.floor(Width / 100 + 0.5));
+        local Span = Width / Swags;
+        local Wire = rgb(70, 105, 82);
+
+        local function Height(Along)
+            return -17 + 7 * math.sin(Along * math.pi);
         end;
 
-        -- snow sitting on the two top corners
-        for _, Side in next, { 0, 1 } do
-            local Direction = Side == 0 and 1 or -1;
-            for _, Lump in next, { { 0, 22, 9 }, { 14, 18, 7 }, { 27, 14, 5 } } do
-                Piece(Decor, White, UDim2.new(Side, Direction * Lump[1] - Lump[2] / 2 + Direction * 6, 0, -Lump[3] / 2 - 1),
-                    UDim2.fromOffset(Lump[2], Lump[3]), 9, true);
+        for Swag = 0, Swags - 1 do
+            local Left = Swag * Span;
+            for Step = 0, 9 do
+                local X1, X2 = Left + Span * Step / 10, Left + Span * (Step + 1) / 10;
+                local Y1, Y2 = Height(Step / 10), Height((Step + 1) / 10);
+                local Length = math.sqrt((X2 - X1) ^ 2 + (Y2 - Y1) ^ 2);
+                local Part = Piece(Decor, Wire, UDim2.fromOffset((X1 + X2) / 2, (Y1 + Y2) / 2), UDim2.fromOffset(math.ceil(Length) + 1, 1), 7);
+                Part.AnchorPoint = Vector2.new(0.5, 0.5);
+                Part.Rotation = math.deg(math.atan2(Y2 - Y1, X2 - X1));
+            end;
+
+            for _, Along in next, { 0.2, 0.5, 0.8 } do
+                local X, Y = math.floor(Left + Span * Along), math.floor(Height(Along));
+                local Color = Bulbs[#Lights % #Bulbs + 1];
+                local Glow = Piece(Decor, Color, UDim2.fromOffset(X, Y + 7), UDim2.fromOffset(14, 14), 7, true);
+                Glow.AnchorPoint = Vector2.new(0.5, 0.5);
+                Glow.BackgroundTransparency = 0.82;
+                Piece(Decor, rgb(160, 165, 170), UDim2.fromOffset(X - 2, Y), UDim2.fromOffset(4, 3), 8);
+                Lights[#Lights + 1] = { Color = Color; Glow = Glow; Bulb = Piece(Decor, Color, UDim2.fromOffset(X - 3, Y + 3), UDim2.fromOffset(6, 9), 8, true) };
             end;
         end;
 
-        -- icicles under the bottom edge
-        local Lengths = { 9, 15, 7, 12, 18, 8, 11 };
-        for Index = 1, math.floor(Width / 24) do
-            local Length = Lengths[(Index - 1) % #Lengths + 1];
-            local X = Index * 24 - 16 + (Index % 3) * 3;
-            local Y = 0;
-            for Step, Thick in next, { 5, 3, 1 } do
-                local Part = math.ceil(Length * (Step == 1 and 0.45 or (Step == 2 and 0.33 or 0.22)));
-                local Ice = Piece(Decor, rgb(200, 232, 255), UDim2.new(0, X - math.floor(Thick / 2), 1, Y), UDim2.fromOffset(Thick, Part), 7);
-                Ice.BackgroundTransparency = 0.15;
-                Y = Y + Part;
-            end;
+        for Swag = 0, Swags do
+            Piece(Decor, rgb(160, 165, 170), UDim2.fromOffset(math.floor(Swag * Span) - 2, -19), UDim2.fromOffset(4, 4), 9, true);
         end;
 
         -- santa hat on your avatar
@@ -3608,9 +3593,9 @@ do
         local Flakes = {};
         local function Fill()
             while #Flakes < Library.SnowAmount do
-                local Size = math.random(2, 4);
-                local Frame = Piece(Sky, White, UDim2.new(), UDim2.fromOffset(Size, Size), 20, true);
-                Frame.BackgroundTransparency = 0.6 - Size * 0.08;
+                local Size = math.random(2, 3);
+                local Frame = Piece(Sky, White, UDim2.new(), UDim2.fromOffset(Size, Size), 1, true);
+                Frame.BackgroundTransparency = Size == 3 and 0.55 or 0.7;
                 Flakes[#Flakes + 1] = {
                     Frame = Frame; X = math.random(); Y = math.random();
                     Speed = 0.015 + Size * 0.012 + math.random() * 0.01;
@@ -3624,20 +3609,17 @@ do
             if not Outer.Visible then return end;
 
             Decor.Visible = Library.Decor;
-            Cane.Visible = Library.Decor;
             Hat.Visible = Library.Decor;
             Sky.Visible = Library.Snow;
 
             local Now = os.clock();
 
             if Library.Decor then
-                Stripes.Position = UDim2.fromOffset((Now * 14) % 16, 0);
-                -- every other bulb swaps between bright and dim
-                local Beat = math.floor(Now * 1.6);
+                -- each bulb breathes on its own beat
                 for Index, Light in next, Lights do
-                    local Lit = (Index + Beat) % 2 == 0;
-                    Light.Bulb.BackgroundColor3 = Lit and Light.Color:Lerp(White, 0.25) or Light.Color:Lerp(Color3.new(0, 0, 0), 0.55);
-                    Light.Glow.Visible = Lit;
+                    local Level = 0.5 + 0.5 * math.sin(Now * 2.2 + Index * 2.1);
+                    Light.Bulb.BackgroundColor3 = Light.Color:Lerp(Color3.new(0, 0, 0), 0.3):Lerp(Light.Color:Lerp(White, 0.3), Level);
+                    Light.Glow.Size = UDim2.fromOffset(10 + 8 * Level, 10 + 8 * Level);
                 end;
             end;
 
@@ -4115,6 +4097,23 @@ function Library:CreateWindow(...)
 
     Inner.BackgroundTransparency = Library.Transparency;
     Library.Panel = Inner;
+
+    local TopBar = Library:Create('Frame', {
+        BackgroundColor3 = Library.AccentColor;
+        BorderSizePixel = 0;
+        Size = UDim2.new(1, 0, 0, 2);
+        ZIndex = 4;
+        Parent = Inner;
+    });
+    Library:AddToRegistry(TopBar, { BackgroundColor3 = 'AccentColor' });
+    Library:Create('UIGradient', {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.85),
+            NumberSequenceKeypoint.new(0.5, 0),
+            NumberSequenceKeypoint.new(1, 0.85),
+        });
+        Parent = TopBar;
+    });
 
     Library:Outline(Outer, 'Black', 0, 6);
     Library:Outline(Outer, 'AccentColor', 1, 6);
