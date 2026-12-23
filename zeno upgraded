@@ -3987,7 +3987,7 @@ function Library:CreateWindow(...)
         BackgroundColor3 = Library.BackgroundColor;
         BorderColor3 = Library.OutlineColor;
         Position = UDim2.new(0, 8, 1, -22);
-        Size = UDim2.new(1, -16, 0, 16);
+        Size = UDim2.new(1, -166, 0, 16);
         ZIndex = 5;
         Parent = Inner;
     });
@@ -4014,6 +4014,35 @@ function Library:CreateWindow(...)
     });
 
     Library:AddToRegistry(SearchBox, { TextColor3 = 'FontColor' });
+
+    -- your avatar and name, to the right of the search box
+    local Headshot = Library:Create('ImageLabel', {
+        BackgroundColor3 = Library.BackgroundColor;
+        BorderColor3 = Library.OutlineColor;
+        Position = UDim2.new(1, -150, 1, -22);
+        Size = UDim2.fromOffset(16, 16);
+        ZIndex = 5;
+        Parent = Inner;
+    });
+    Library:AddToRegistry(Headshot, { BackgroundColor3 = 'BackgroundColor'; BorderColor3 = 'OutlineColor'; });
+
+    Library:CreateLabel({
+        Position = UDim2.new(1, -128, 1, -22);
+        Size = UDim2.fromOffset(120, 16);
+        Text = LocalPlayer.DisplayName;
+        TextSize = 13;
+        TextXAlignment = Enum.TextXAlignment.Left;
+        TextTruncate = Enum.TextTruncate.AtEnd;
+        ZIndex = 5;
+        Parent = Inner;
+    });
+
+    task.spawn(function()
+        local Ok, Image = pcall(function()
+            return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48);
+        end);
+        if Ok then Headshot.Image = Image end;
+    end);
 
     SearchBox:GetPropertyChangedSignal('Text'):Connect(function()
         Library:Search(SearchBox.Text);
