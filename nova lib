@@ -1,4 +1,4 @@
--- Zeno AK UI library v2
+-- Zeno AK UI library v3
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -30,7 +30,7 @@ local FONT = Enum.Font.GothamMedium
 local BOLD = Enum.Font.GothamBold
 local MONO = Enum.Font.Code
 local SIZE = 10
-local WIDTH, HEIGHT = 660, 452
+local WIDTH, HEIGHT = 680, 474
 
 ---------------------------------------------------------------- helpers
 local function connect(signal, fn)
@@ -167,6 +167,19 @@ for i = 0, 7 do
     g[#g + 1] = { 12 + math.cos(a) * 6, 12 + math.sin(a) * 6, 12 + math.cos(a) * 10, 12 + math.sin(a) * 10, 3.5 }
     g[#g + 1] = { 12 + math.cos(a) * 6, 12 + math.sin(a) * 6, 12 + math.cos(b) * 6, 12 + math.sin(b) * 6, 3 }
 end
+
+-- icons by name: a decal id, or a sprite { sheet, x, y }. Anything not listed here is drawn
+local SPRITES = {
+    rifle = 15286655836,
+    eye = { 16898613353, 771, 563 },
+    sliders = { 16898613777, 820, 355 },
+    gear = { 16898613777, 771, 257 },
+    user = { 16898613869, 661, 869 },
+    wand = { 16898613869, 918, 453 },
+    globe = { 16898613509, 771, 563 },
+    layers = { 16898613509, 98, 967 },
+    check = { 16898612819, 710, 869 },
+}
 
 ---------------------------------------------------------------- root layers
 local gui = new("ScreenGui", { Name = Http:GenerateGUID(false), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999, Parent = (gethui and gethui()) or game:GetService("CoreGui") })
@@ -308,10 +321,8 @@ local clipboardColor
 
 local function addColor(parent, o)
     local picker = { Value = o.Default or rgb(255), Alpha = o.Alpha or 0, Rainbow = false, Flag = o.Flag }
-    local b = new("TextButton", { Size = UDim2.fromOffset(18, 9), BackgroundColor3 = picker.Value, LayoutOrder = 3, Parent = parent })
-    corner(b, 2)
-    stroke(b, rgb(0), 0.4)
-    shade(b, 255, 190)
+    local b = new("TextButton", { Size = UDim2.fromOffset(21, 9), BackgroundColor3 = picker.Value, LayoutOrder = 3, Parent = parent })
+    corner(b, 1)
     local refresh
 
     local function paintSwatch()
@@ -554,45 +565,52 @@ function Section:Row(height, search, tooltip)
     local row = frame(self.Body, 0, 0, self.Width, height, Color.Hover)
     row.BackgroundTransparency = 1
     row.LayoutOrder = self.Order
-    row.MouseEnter:Connect(function() tween(row, { BackgroundTransparency = 0.65 }, 0.12) end)
+    row.MouseEnter:Connect(function() tween(row, { BackgroundTransparency = 0.7 }, 0.1) end)
     row.MouseLeave:Connect(function() tween(row, { BackgroundTransparency = 1 }, 0.25) end)
     if search then self.Rows[#self.Rows + 1] = { row = row, name = string.lower(search) } end
     hint(row, tooltip)
     return row
 end
 
-local function holder(row, width, height)
-    local h = frame(row, width - 130, 0, 122, height or 18)
+local function holder(row, width)
+    local h = frame(row, width - 138, 0, 128, 16)
     local l = list(h, 5, true, Enum.HorizontalAlignment.Right)
     l.VerticalAlignment = Enum.VerticalAlignment.Center
     return h
 end
 
+-- the small square used by every row
+local function square(row, x)
+    local box = frame(row, x, 4, 8, 8, Color.Box)
+    corner(box, 1)
+    return box
+end
+
 function Section:Toggle(o)
-    local row = self:Row(18, o.Name, o.Tooltip)
-    local indent = o.Indent and 9 or 0
+    local row = self:Row(16, o.Name, o.Tooltip)
+    local indent = o.Indent and 7 or 0
     local toggle = { Value = o.Default == true, Flag = o.Flag, Name = o.Name }
-    local check = frame(row, 9 + indent, 4, 10, 10, Color.Box)
-    corner(check, 2)
+    local check = square(row, 10 + indent)
     local edge = stroke(check, Color.Edge)
-    local fill = tint(frame(check, 5, 5, 0, 0, accent), "BackgroundColor3")
+    local fill = tint(frame(check, 4, 4, 0, 0, accent), "BackgroundColor3")
     fill.AnchorPoint = Vector2.new(0.5, 0.5)
-    corner(fill, 2)
-    shade(fill, 255, 195)
-    local tickHolder = frame(check, 0, 0, 10, 10)
-    tickHolder.ZIndex = 2
-    local tick = lines(tickHolder, { { 2.2, 5.2, 4.2, 7.2, 1.6 }, { 4.2, 7.2, 7.8, 3, 1.6 } }, Color.Back)
-    local name = text(row, o.Name, 26 + indent, 0, 150, 18, Color.Dim)
-    local hit = new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromOffset(self.Width - 90, 18), Parent = row })
+    corner(fill, 1)
+    local name = text(row, o.Name, 25 + indent, 0, 180, 16, Color.Dim)
+    local hit = new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromOffset(self.Width - 96, 16), Parent = row })
     local extras = holder(row, self.Width)
 
     local function show()
         local on = toggle.Value
-        tween(fill, { Size = UDim2.fromOffset(on and 10 or 0, on and 10 or 0) }, 0.2, Enum.EasingStyle.Back)
-        for _, part in ipairs(tick) do tween(part, { BackgroundTransparency = on and 0 or 1 }, 0.15) end
+        tween(fill, { Size = UDim2.fromOffset(on and 8 or 0, on and 8 or 0) }, 0.16)
         tween(name, { TextColor3 = on and Color.Text or Color.Dim })
-        edge.Transparency = on and 1 or 0
+        tween(edge, { Transparency = on and 1 or 0 })
     end
+    hit.MouseEnter:Connect(function()
+        if not toggle.Value then tween(name, { TextColor3 = Color.Soft }, 0.1) end
+    end)
+    hit.MouseLeave:Connect(function()
+        if not toggle.Value then tween(name, { TextColor3 = Color.Dim }, 0.2) end
+    end)
     function toggle:Set(v)
         v = v == true
         if v == self.Value then return end
@@ -615,81 +633,88 @@ function Section:Toggle(o)
     local parentSection = self
     function toggle:Settings()
         local button = new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromOffset(12, 12), LayoutOrder = 1, Parent = extras })
-        local icon = frame(button, 0, 0, 24, 24)
-        new("UIScale", { Scale = 0.5, Parent = icon })
+        local icon = frame(button, 6, 6, 24, 24)
+        icon.AnchorPoint = Vector2.new(0.5, 0.5)
+        new("UIScale", { Scale = 0.48, Parent = icon })
         local parts = lines(icon, ICONS.gear, Color.Icon)
-        button.MouseEnter:Connect(function() for _, p in ipairs(parts) do p.BackgroundColor3 = accent end end)
-        button.MouseLeave:Connect(function() for _, p in ipairs(parts) do p.BackgroundColor3 = Color.Icon end end)
-        local body = frame(stash, 6, 6, 218, 0)
+        button.MouseEnter:Connect(function()
+            tween(icon, { Rotation = 45 }, 0.25)
+            for _, p in ipairs(parts) do p.BackgroundColor3 = accent end
+        end)
+        button.MouseLeave:Connect(function()
+            tween(icon, { Rotation = 0 }, 0.25)
+            for _, p in ipairs(parts) do p.BackgroundColor3 = Color.Icon end
+        end)
+        local body = frame(stash, 4, 6, 232, 0)
         body.AutomaticSize = Enum.AutomaticSize.Y
         list(body, 1)
-        local sub = setmetatable({ Body = body, Width = 218, Order = 0, Rows = {}, Tab = parentSection.Tab }, Section)
+        local sub = setmetatable({ Body = body, Width = 232, Order = 0, Rows = {}, Tab = parentSection.Tab }, Section)
         button.MouseButton1Click:Connect(function()
             local height = 12
             for _, child in ipairs(body:GetChildren()) do
                 if child:IsA("GuiObject") then height = height + child.Size.Y.Offset + 1 end
             end
-            local box = popup(button, 230, height, function() body.Parent = stash end)
+            local box = popup(button, 240, height, function() body.Parent = stash end)
             body.Parent = box
         end)
         return sub
     end
     hit.MouseButton1Click:Connect(function() toggle:Set(not toggle.Value) end)
-    watchers[#watchers + 1] = function() fill.BackgroundColor3 = accent end
     show()
     register(toggle)
     return toggle
 end
 
 function Section:ColorPicker(o)
-    local row = self:Row(18, o.Name, o.Tooltip)
-    local indent = o.Indent and 9 or 0
-    text(row, o.Name, 26 + indent, 0, 150, 18, Color.Dim)
-    local dot = frame(row, 12 + indent, 7, 4, 4, Color.Edge)
-    corner(dot, 4)
+    local row = self:Row(16, o.Name, o.Tooltip)
+    local indent = o.Indent and 7 or 0
+    stroke(square(row, 10 + indent), Color.Edge)
+    text(row, o.Name, 25 + indent, 0, 180, 16, Color.Dim)
     return addColor(holder(row, self.Width), o)
 end
 
 function Section:Keybind(o)
-    local row = self:Row(18, o.Name, o.Tooltip)
-    text(row, o.Name, 9, 0, 150, 18, Color.Soft)
+    local row = self:Row(16, o.Name, o.Tooltip)
+    stroke(square(row, 10), Color.Edge)
+    text(row, o.Name, 25, 0, 180, 16, Color.Soft)
     return addBind(holder(row, self.Width), o, o.Name, nil)
 end
 
+-- thin line with a bar handle, label and value to the right
 function Section:Slider(o)
-    local row = self:Row(29, o.Name, o.Tooltip)
-    local width = self.Width - 18
+    local row = self:Row(17, o.Name, o.Tooltip)
+    local width = 104
     local min, max, step = o.Min or 0, o.Max or 100, o.Step or 1
     local slider = { Value = o.Default or min, Flag = o.Flag }
-    text(row, o.Name, 9, 1, width - 60, 15, Color.Soft)
-    local value = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(9 + width - 60, 1), Size = UDim2.fromOffset(60, 15), Font = MONO, TextSize = 11, TextColor3 = Color.Dim, TextXAlignment = Enum.TextXAlignment.Right, ClearTextOnFocus = true, Parent = row })
-    local area = new("TextButton", { BackgroundTransparency = 1, Position = UDim2.fromOffset(9, 16), Size = UDim2.fromOffset(width, 12), Parent = row })
-    local track = frame(area, 0, 3, width, 6, Color.Field)
-    corner(track, 3)
-    stroke(track)
-    local fill = tint(frame(track, 0, 0, 0, 6, accent), "BackgroundColor3")
-    corner(fill, 3)
-    new("UIGradient", { Color = ColorSequence.new(rgb(110), rgb(255)), Parent = fill })
-    local knob = frame(track, 0, 3, 8, 8, rgb(250))
+    local area = new("TextButton", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(width, 17), Parent = row })
+    local track = frame(area, 0, 8, width, 2, Color.Edge)
+    corner(track, 1)
+    local fill = tint(frame(track, 0, 0, 0, 2, accent), "BackgroundColor3")
+    corner(fill, 1)
+    local knob = frame(track, 0, 1, 3, 11, rgb(255))
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
-    corner(knob, 8)
-    stroke(knob, rgb(0), 0.45)
+    corner(knob, 1)
+    local info = frame(row, width + 19, 0, self.Width - width - 27, 17)
+    list(info, 6, true)
+    text(info, o.Name, 0, 0, 0, 17, Color.Text, { AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1 })
+    local value = new("TextBox", { BackgroundTransparency = 1, Size = UDim2.fromOffset(52, 17), Font = FONT, TextSize = SIZE, TextColor3 = Color.Dim, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = true, LayoutOrder = 2, Parent = info })
     local decimals = math.max(0, math.ceil(-math.log10(step) - 0.001))
     local dragging = false
     local function show(instant)
         local r = math.clamp((slider.Value - min) / (max - min), 0, 1)
-        local size, pos = UDim2.fromOffset(r * width, 6), UDim2.fromOffset(4 + r * (width - 8), 3)
+        local size, pos = UDim2.fromOffset(r * width, 2), UDim2.fromOffset(1.5 + r * (width - 3), 1)
         if instant then
             fill.Size, knob.Position = size, pos
         else
-            tween(fill, { Size = size }, 0.09)
-            tween(knob, { Position = pos }, 0.09)
+            tween(fill, { Size = size }, 0.08)
+            tween(knob, { Position = pos }, 0.08)
         end
         value.Text = string.format("%." .. decimals .. "f", slider.Value) .. (o.Suffix or "")
     end
     local function grow(on)
-        tween(knob, { Size = UDim2.fromOffset(on and 11 or 8, on and 11 or 8) }, 0.14)
-        value.TextColor3 = on and accent or Color.Dim
+        tween(knob, { Size = UDim2.fromOffset(on and 4 or 3, on and 13 or 11) }, 0.12)
+        tween(track, { BackgroundColor3 = on and Color.Icon or Color.Edge }, 0.12)
+        value.TextColor3 = on and Color.Text or Color.Dim
     end
     function slider:Set(v)
         v = math.clamp(min + math.floor((v - min) / step + 0.5) * step, min, max)
@@ -702,15 +727,20 @@ function Section:Slider(o)
         local r = math.clamp((i.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
         slider:Set(min + (max - min) * r)
     end
-    drag(area, move, function(i) dragging = true grow(true) move(i) end, function() dragging = false grow(false) end)
+    local function release()
+        dragging = false
+        grow(false)
+        if o.Released then o.Released(slider.Value) end
+    end
+    drag(area, move, function(i) dragging = true grow(true) move(i) end, release)
     area.MouseEnter:Connect(function() grow(true) end)
     area.MouseLeave:Connect(function() if not dragging then grow(false) end end)
     value.FocusLost:Connect(function()
         local typed = tonumber((value.Text:gsub("[^%d%.%-]", "")))
         if typed then slider:Set(typed) end
         show()
+        if typed and o.Released then o.Released(slider.Value) end
     end)
-    watchers[#watchers + 1] = function() fill.BackgroundColor3 = accent end
     show(true)
     register(slider)
     return slider
@@ -727,14 +757,14 @@ local function fieldButton(parent, x, y, w, h)
 end
 
 function Section:Dropdown(o)
-    local row = self:Row(20, o.Name, o.Tooltip)
+    local row = self:Row(19, o.Name, o.Tooltip)
     local multi = o.Multi == true
     local drop = { Value = o.Default or (multi and {} or o.Options[1]), Flag = o.Flag, Options = o.Options }
-    local b = fieldButton(row, 9, 2, 112, 16)
-    local shown = text(b, "", 6, 0, 88, 16, Color.Text, { TextTruncate = Enum.TextTruncate.AtEnd })
-    local arrow = frame(b, 100, 5, 8, 6)
+    local b = fieldButton(row, 10, 2, 118, 15)
+    local shown = text(b, "", 8, 0, 90, 15, Color.Text, { TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Center })
+    local arrow = frame(b, 105, 5, 8, 6)
     lines(arrow, { { 1, 1.5, 4, 4.5 }, { 4, 4.5, 7, 1.5 } }, Color.Dim, 1.2)
-    text(row, o.Name, 128, 0, self.Width - 134, 20, Color.Soft)
+    text(row, o.Name, 136, 0, self.Width - 142, 19, Color.Text)
     local function show()
         if multi then
             local picked = {}
@@ -759,11 +789,11 @@ function Section:Dropdown(o)
         local count = #drop.Options
         local searching = count > 8
         local top = searching and 22 or 3
-        local box = popup(b, 112, top + math.min(count, 8) * 17 + 3, function() tween(arrow, { Rotation = 0 }) end)
+        local box = popup(b, 118, top + math.min(count, 8) * 17 + 3, function() tween(arrow, { Rotation = 0 }) end)
         tween(arrow, { Rotation = 180 })
         local find
         if searching then
-            find = new("TextBox", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(106, 16), BackgroundColor3 = Color.Field, Font = FONT, TextSize = SIZE, TextColor3 = Color.Text, Text = "", PlaceholderText = "search...", Parent = box })
+            find = new("TextBox", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(112, 16), BackgroundColor3 = Color.Field, Font = FONT, TextSize = SIZE, TextColor3 = Color.Text, Text = "", PlaceholderText = "search...", Parent = box })
             corner(find, 3)
         end
         local scroll = new("ScrollingFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(3, top), Size = UDim2.new(1, -6, 1, -top - 3), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, ScrollBarImageColor3 = Color.Edge, Parent = box })
@@ -806,22 +836,22 @@ function Section:Dropdown(o)
 end
 
 function Section:Button(o)
-    local row = self:Row(22, o.Name, o.Tooltip)
-    row.ClipsDescendants = false
-    local width = self.Width - 18
-    local b, edge = fieldButton(row, 9, 2, width, 18)
+    local row = self:Row(19, o.Name, o.Tooltip)
+    local width = self.Width - 20
+    local b, edge = fieldButton(row, 10, 2, width, 15)
     b.ClipsDescendants = true
-    local name = text(b, o.Name, 0, 0, width, 18, Color.Text, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+    local name = text(b, o.Name, 0, 0, width, 15, Color.Text, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
     local armed = false
     b.MouseButton1Down:Connect(function()
         local at = UIS:GetMouseLocation()
         local x = math.clamp((at.X - b.AbsolutePosition.X) / b.AbsoluteSize.X, 0, 1) * width
-        local ripple = tint(frame(b, x, 9, 0, 0, accent), "BackgroundColor3")
+        local ripple = tint(frame(b, x, 7, 0, 0, accent), "BackgroundColor3")
         ripple.AnchorPoint, ripple.BackgroundTransparency = Vector2.new(0.5, 0.5), 0.7
         corner(ripple, 99)
         tween(ripple, { Size = UDim2.fromOffset(width * 2, width * 2), BackgroundTransparency = 1 }, 0.55)
         task.delay(0.6, function() ripple:Destroy() end)
         edge.Color = accent
+        tween(edge, { Color = Color.Line }, 0.5)
     end)
     b.MouseButton1Click:Connect(function()
         if o.Confirm and not armed then
@@ -837,12 +867,12 @@ function Section:Button(o)
 end
 
 function Section:Input(o)
-    local row = self:Row(20, o.Name, o.Tooltip)
+    local row = self:Row(19, o.Name, o.Tooltip)
     local input = { Value = o.Default or "", Flag = o.Flag }
-    local field = new("TextBox", { Position = UDim2.fromOffset(9, 2), Size = UDim2.fromOffset(112, 16), BackgroundColor3 = Color.Field, Font = FONT, TextSize = SIZE, TextColor3 = Color.Text, Text = input.Value, PlaceholderText = o.Placeholder or "...", PlaceholderColor3 = Color.Dim, ClearTextOnFocus = false, ClipsDescendants = true, Parent = row })
+    local field = new("TextBox", { Position = UDim2.fromOffset(10, 2), Size = UDim2.fromOffset(118, 15), BackgroundColor3 = Color.Field, Font = FONT, TextSize = SIZE, TextColor3 = Color.Text, Text = input.Value, PlaceholderText = o.Placeholder or "...", PlaceholderColor3 = Color.Dim, ClearTextOnFocus = false, ClipsDescendants = true, Parent = row })
     corner(field, 3)
     local edge = stroke(field)
-    text(row, o.Name, 128, 0, self.Width - 134, 20, Color.Soft)
+    text(row, o.Name, 136, 0, self.Width - 142, 19, Color.Text)
     function input:Set(v)
         self.Value = v
         field.Text = v
@@ -859,7 +889,7 @@ end
 
 function Section:Label(str)
     local row = self:Row(17, str)
-    local t = text(row, str, 9, 0, self.Width - 18, 17, Color.Dim)
+    local t = text(row, str, 10, 0, self.Width - 20, 17, Color.Dim)
     return { Set = function(_, v) t.Text = v end }
 end
 
@@ -870,24 +900,20 @@ Page.__index = Page
 function Page:Section(o)
     local right = o.Side == "Right"
     local column = right and self.Right or self.Left
-    local width = 282
+    local width = 291
     self.Order = self.Order + 1
     local block = frame(column, 0, 0, width, 0)
     block.LayoutOrder = self.Order
     block.AutomaticSize = Enum.AutomaticSize.Y
-    list(block, 5)
-    local head = frame(block, 0, 0, width, 12)
-    head.LayoutOrder = 1
-    local pip = tint(frame(head, 1, 2, 2, 9, accent), "BackgroundColor3")
-    corner(pip, 1)
-    text(head, o.Name, 9, 0, width - 9, 12, Color.Text, { Font = BOLD, TextSize = 11 })
+    list(block, 4)
+    local head = text(block, o.Name, 0, 0, width, 12, Color.Text, { Font = BOLD, TextSize = 11, LayoutOrder = 1 })
     local panel = frame(block, 0, 0, width, 0, Color.Panel)
     panel.LayoutOrder = 2
     panel.AutomaticSize = Enum.AutomaticSize.Y
-    corner(panel, 5)
+    corner(panel, 4)
     stroke(panel)
-    list(panel, 1)
-    new("UIPadding", { PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7), Parent = panel })
+    list(panel, 0)
+    new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), Parent = panel })
     local section = setmetatable({ Body = panel, Block = block, Width = width, Order = 0, Rows = {}, Tab = self.Tab }, Section)
     self.Sections[#self.Sections + 1] = section
     return section
@@ -911,15 +937,16 @@ end
 
 function Tab:Page(name)
     local page = setmetatable({ Sections = {}, Tab = self, Order = 0 }, Page)
-    page.Frame = frame(self.Frame, 0, 0, 601, 418)
+    page.Frame = frame(self.Frame, 0, 0, 617, 432)
     page.Frame.Visible = false
     local function column(x)
-        local scroll = new("ScrollingFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(289, 410), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, ScrollBarImageColor3 = Color.Edge, Parent = page.Frame })
+        local scroll = new("ScrollingFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(298, 424), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2, ScrollBarImageColor3 = Color.Edge, Parent = page.Frame })
         new("UIPadding", { PaddingLeft = UDim.new(0, 1), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4), Parent = scroll })
         list(scroll, 10)
+        scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(closeAll)
         return scroll
     end
-    page.Left, page.Right = column(10), column(304)
+    page.Left, page.Right = column(10), column(310)
     page.Pill = new("TextButton", { Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color.Field, BackgroundTransparency = 1, Text = name, Font = FONT, TextSize = SIZE, TextColor3 = Color.Dim, Parent = self.Pills })
     corner(page.Pill, 4)
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = page.Pill })
@@ -930,8 +957,8 @@ function Tab:Page(name)
     self.Top = many and 26 or 0
     for _, p in ipairs(self.Pages) do
         p.Frame.Position = UDim2.fromOffset(0, self.Top)
-        p.Left.Size = UDim2.fromOffset(289, 410 - self.Top)
-        p.Right.Size = UDim2.fromOffset(289, 410 - self.Top)
+        p.Left.Size = UDim2.fromOffset(298, 424 - self.Top)
+        p.Right.Size = UDim2.fromOffset(298, 424 - self.Top)
     end
     self:Show(self.Current or page)
     return page
@@ -954,7 +981,7 @@ function Window:Select(tab)
         t.Frame.Visible = on
         for _, part in ipairs(t.Parts) do tween(part, { BackgroundColor3 = on and Color.Text or Color.Icon }) end
         if t.Image then tween(t.Image, { ImageColor3 = on and Color.Text or Color.Icon }) end
-        if on then tween(self.Marker, { Position = UDim2.fromOffset(0, 16 + (index - 1) * 46) }, 0.3) end
+        if on then tween(self.Marker, { Position = UDim2.fromOffset(0, 19 + (index - 1) * 52) }, 0.3) end
     end
     self.Marker.Visible = true
     if tab.Current then tab:Show(tab.Current) end
@@ -983,23 +1010,56 @@ end
 function Window:Tab(o)
     local tab = setmetatable({ Window = self, Pages = {}, Parts = {}, Name = o.Name, Top = 0 }, Tab)
     local n = #self.Tabs
-    local button = new("TextButton", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 8 + n * 46), Size = UDim2.fromOffset(56, 44), Parent = self.Side })
+    local button = new("TextButton", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 8 + n * 52), Size = UDim2.fromOffset(62, 50), Parent = self.Side })
     local icon = o.Icon or "sliders"
+    icon = SPRITES[icon] or icon
+    local drawn
     if ICONS[icon] then
-        local holderFrame = frame(button, 16, 10, 24, 24)
-        tab.Parts = lines(holderFrame, ICONS[icon], Color.Icon, 2)
+        drawn = frame(button, 31, 25, 24, 24)
+        drawn.AnchorPoint = Vector2.new(0.5, 0.5)
+        new("UIScale", { Scale = 1.15, Parent = drawn })
+        tab.Parts = lines(drawn, ICONS[icon], Color.Icon, 2)
     else
-        local asset = icon
-        if not string.find(icon, "rbx", 1, true) then
-            pcall(function() asset = getcustomasset(icon) end)
+        -- decal or image id (number), rbx url, or a file in the workspace folder
+        -- a table is a sprite from an icon sheet: { id, x, y, size }
+        local sprite = type(icon) == "table" and icon or nil
+        local asset = sprite and ("rbxassetid://" .. sprite[1]) or tostring(icon)
+        if tonumber(asset) then
+            asset = "rbxthumb://type=Asset&id=" .. asset .. "&w=150&h=150"
+        elseif not string.find(asset, "rbx", 1, true) then
+            pcall(function() asset = getcustomasset(asset) end)
         end
-        tab.Image = new("ImageLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(32, 32), Image = asset, ScaleType = Enum.ScaleType.Fit, ImageColor3 = Color.Icon, Parent = button })
+        drawn = new("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(31, 25), Size = UDim2.fromOffset(30, 30), Image = asset, ScaleType = Enum.ScaleType.Fit, ImageColor3 = Color.Icon, Parent = button })
+        if sprite then
+            local cell = sprite[4] or 48
+            drawn.ImageRectOffset = Vector2.new(sprite[2], sprite[3])
+            drawn.ImageRectSize = Vector2.new(cell, cell)
+            drawn.Size = UDim2.fromOffset(28, 28)
+        end
+        tab.Image = drawn
     end
-    tab.Dot = tint(frame(button, 40, 8, 5, 5, accent), "BackgroundColor3")
+    local grow = new("UIScale", { Parent = button })
+    button.MouseEnter:Connect(function()
+        if self.Active ~= tab then
+            for _, part in ipairs(tab.Parts) do tween(part, { BackgroundColor3 = Color.Soft }) end
+            if tab.Image then tween(tab.Image, { ImageColor3 = Color.Soft }) end
+        end
+    end)
+    button.MouseLeave:Connect(function()
+        if self.Active ~= tab then
+            for _, part in ipairs(tab.Parts) do tween(part, { BackgroundColor3 = Color.Icon }) end
+            if tab.Image then tween(tab.Image, { ImageColor3 = Color.Icon }) end
+        end
+    end)
+    button.MouseButton1Down:Connect(function()
+        grow.Scale = 0.92
+        tween(grow, { Scale = 1 }, 0.25, Enum.EasingStyle.Back)
+    end)
+    tab.Dot = tint(frame(button, 46, 9, 5, 5, accent), "BackgroundColor3")
     corner(tab.Dot, 5)
     tab.Dot.Visible = false
     hint(button, o.Name)
-    tab.Frame = frame(self.Main, 57, 38, 601, 412)
+    tab.Frame = frame(self.Main, 63, 42, 617, 432)
     tab.Frame.Visible = false
     tab.Frame.ClipsDescendants = true
     tab.Pills = frame(tab.Frame, 11, 0, 580, 20)
@@ -1015,23 +1075,27 @@ end
 local R15 = { { "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" }, { "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" }, { "UpperTorso", "RightUpperArm" }, { "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" }, { "LowerTorso", "LeftUpperLeg" }, { "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" }, { "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" } }
 local R6 = { { "Head", "Torso" }, { "Torso", "Left Arm" }, { "Torso", "Right Arm" }, { "Torso", "Left Leg" }, { "Torso", "Right Leg" } }
 
--- a side panel showing your character with the ESP options drawn over it
-function Window:Preview()
-    local panel = frame(self.Main, -196, 0, 188, HEIGHT, Color.Back)
-    corner(panel, 7)
-    stroke(panel)
-    text(panel, "preview", 0, 0, 188, 32, Color.Text, { Font = BOLD, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center })
-    frame(panel, 0, 33, 188, 1, Color.Line)
-    local w, h = 172, 390
-    local view = new("ViewportFrame", { Position = UDim2.fromOffset(8, 46), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Ambient = rgb(170), LightColor = rgb(255), Parent = panel })
+-- an ESP preview that lives inside a section; add as many elements to it as you like
+function Section:Preview(o)
+    o = o or {}
+    local w, h = self.Width - 20, o.Height or 290
+    local row = self:Row(h + 8, nil, nil)
+    local back = frame(row, 10, 4, w, h, Color.Back)
+    corner(back, 4)
+    stroke(back)
+    back.ClipsDescendants = true
+    local view = new("ViewportFrame", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Ambient = rgb(170), LightColor = rgb(255), Parent = back })
     local camera = new("Camera", { FieldOfView = 30, Parent = view })
     view.CurrentCamera = camera
-    local overlay = frame(panel, 8, 46, w, h)
-    local spin = new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = overlay })
+    local overlay = frame(back, 0, 0, w, h)
+    overlay.ZIndex = 2
+    local spin = new("TextButton", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = overlay })
+    text(overlay, "drag to rotate", 0, h - 14, w, 12, Color.Icon, { TextXAlignment = Enum.TextXAlignment.Center, TextSize = 9 })
 
-    local model
+    local model, original = nil, {}
     local function load()
         if model then model:Destroy() model = nil end
+        table.clear(original)
         local character = lp.Character
         if not character then return end
         local was = character.Archivable
@@ -1040,21 +1104,19 @@ function Window:Preview()
         character.Archivable = was
         if not model then return end
         for _, d in ipairs(model:GetDescendants()) do
-            if d:IsA("BaseScript") or d:IsA("Sound") then d:Destroy() end
+            if d:IsA("BaseScript") or d:IsA("Sound") then
+                d:Destroy()
+            elseif d:IsA("BasePart") then
+                original[d] = { d.Color, d.Material }
+            end
         end
         model.Parent = view
     end
 
-    local edges = {}
-    for i = 1, 4 do edges[i] = frame(overlay, 0, 0, 1, 1, rgb(255)) end
-    local function caption() return text(overlay, "", 0, 0, w, 12, rgb(255), { TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4 }) end
-    local nameText, distanceText, weaponText = caption(), caption(), caption()
-    local healthBack = frame(overlay, 0, 0, 3, 1, rgb(0))
-    local healthFill = frame(healthBack, 1, 0, 1, 1, rgb(80, 255, 90))
-    local snap = frame(overlay, 0, 0, 1, 1, rgb(255))
-    local bones = {}
-    for i = 1, #R15 do bones[i] = frame(overlay, 0, 0, 1, 1, rgb(255)) end
-
+    local function line() return frame(overlay, 0, 0, 1, 1, rgb(255)) end
+    local function caption(str)
+        return text(overlay, str, 0, 0, w, 12, rgb(255), { TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, Visible = false })
+    end
     local function segment(part, a, b, color)
         local d = b - a
         part.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1064,18 +1126,42 @@ function Window:Preview()
         part.BackgroundColor3 = color
     end
 
-    local preview = { Links = {}, Frame = panel }
+    -- kinds: box, name, distance, text, health, bar, skeleton, headdot, snapline, chams
+    local preview = { Elements = {}, Frame = back }
+    function preview:Add(kind, toggle, options)
+        options = options or {}
+        local e = { kind = kind, toggle = toggle, options = options, parts = {} }
+        if kind == "box" then
+            for i = 1, 8 do e.parts[i] = line() end
+        elseif kind == "name" or kind == "distance" or kind == "text" then
+            e.parts[1] = caption(options.Text or (kind == "name" and lp.DisplayName) or (kind == "distance" and "42m") or "text")
+        elseif kind == "health" or kind == "bar" then
+            e.parts[1] = frame(overlay, 0, 0, 3, 1, rgb(0))
+            e.parts[2] = frame(e.parts[1], 1, 0, 1, 1, rgb(80, 255, 90))
+        elseif kind == "skeleton" then
+            for i = 1, #R15 do e.parts[i] = line() end
+        elseif kind == "headdot" then
+            e.parts[1] = frame(overlay, 0, 0, 6, 6, rgb(255))
+            e.parts[1].AnchorPoint = Vector2.new(0.5, 0.5)
+            corner(e.parts[1], 6)
+        elseif kind == "snapline" then
+            e.parts[1] = line()
+        end
+        self.Elements[#self.Elements + 1] = e
+        return self
+    end
+
     local angle = 0
     local function draw()
         if not model then return end
         local pivot, size = model:GetBoundingBox()
         local center = pivot.Position
-        local far = size.Y * 2.55
-        local offset = CFrame.Angles(0, angle, 0):VectorToWorldSpace(Vector3.new(0, 0, far))
+        local far = size.Y * 2.6
         local root = model:FindFirstChild("HumanoidRootPart")
         local look = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
-        local flat = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Z))
-        camera.CFrame = CFrame.lookAt(center + flat:VectorToWorldSpace(-offset), center)
+        local yaw = math.atan2(-look.X, -look.Z) + angle
+        local from = center + CFrame.Angles(0, yaw, 0):VectorToWorldSpace(Vector3.new(0, 0, -far))
+        camera.CFrame = CFrame.lookAt(from, center)
         local half = math.tan(math.rad(camera.FieldOfView) / 2)
         local function project(p)
             local rel = camera.CFrame:PointToObjectSpace(p)
@@ -1085,55 +1171,73 @@ function Window:Preview()
         local top = project(center + Vector3.new(0, size.Y / 2, 0)).Y
         local bottom = project(center - Vector3.new(0, size.Y / 2, 0)).Y
         local tall = bottom - top
-        local wide = tall * 0.52
-        local left, right = w / 2 - wide / 2, w / 2 + wide / 2
-        local links = preview.Links
-        local function state(key)
-            local link = links[key]
-            if not link or not link.Value then return false end
-            return true, link.Picker and link.Picker.Value or rgb(255)
-        end
+        local wide = math.min(tall * 0.55, w - 30)
+        local left, right = (w - wide) / 2, (w + wide) / 2
+        local above, below, bars = top - 14, bottom + 2, 0
+        local chams
 
-        local on, color = state("Box")
-        local rects = { { left, top, wide, 1 }, { left, bottom, wide + 1, 1 }, { left, top, 1, tall }, { right, top, 1, tall } }
-        for i, r in ipairs(rects) do
-            edges[i].Visible = on
-            edges[i].Position = UDim2.fromOffset(r[1], r[2])
-            edges[i].Size = UDim2.fromOffset(r[3], r[4])
-            if on then edges[i].BackgroundColor3 = color end
+        for _, e in ipairs(preview.Elements) do
+            local on = not e.toggle or e.toggle.Value == true
+            local color = (e.toggle and e.toggle.Picker and e.toggle.Picker.Value) or e.options.Color or rgb(255)
+            for _, p in ipairs(e.parts) do p.Visible = on end
+            if e.kind == "chams" then
+                if on then chams = color end
+            elseif on then
+                if e.kind == "box" then
+                    local rects
+                    if e.options.Corners and e.options.Corners() then
+                        local cw, ch = wide * 0.28, tall * 0.2
+                        rects = { { left, top, cw, 1 }, { left, top, 1, ch }, { right - cw, top, cw, 1 }, { right, top, 1, ch }, { left, bottom, cw, 1 }, { left, bottom - ch, 1, ch }, { right - cw, bottom, cw + 1, 1 }, { right, bottom - ch, 1, ch } }
+                    else
+                        rects = { { left, top, wide, 1 }, { left, bottom, wide + 1, 1 }, { left, top, 1, tall }, { right, top, 1, tall } }
+                    end
+                    for i, p in ipairs(e.parts) do
+                        local r = rects[i]
+                        p.Visible = r ~= nil
+                        if r then
+                            p.Position, p.Size, p.BackgroundColor3 = UDim2.fromOffset(r[1], r[2]), UDim2.fromOffset(r[3], r[4]), color
+                        end
+                    end
+                elseif e.kind == "name" or (e.kind == "text" and e.options.Side == "top") then
+                    e.parts[1].Position, e.parts[1].TextColor3 = UDim2.fromOffset(0, above), color
+                    above = above - 12
+                elseif e.kind == "distance" or e.kind == "text" then
+                    e.parts[1].Position, e.parts[1].TextColor3 = UDim2.fromOffset(0, below), color
+                    below = below + 12
+                elseif e.kind == "health" or e.kind == "bar" then
+                    local amount = e.options.Amount or 0.75
+                    e.parts[1].Position = UDim2.fromOffset(left - 6 - bars * 6, top)
+                    e.parts[1].Size = UDim2.fromOffset(3, tall)
+                    e.parts[2].Position = UDim2.fromOffset(1, tall * (1 - amount))
+                    e.parts[2].Size = UDim2.fromOffset(1, tall * amount)
+                    if e.kind == "bar" then e.parts[2].BackgroundColor3 = color end
+                    bars = bars + 1
+                elseif e.kind == "skeleton" then
+                    local rig = model:FindFirstChild("UpperTorso") and R15 or R6
+                    for i, bone in ipairs(e.parts) do
+                        local pair = rig[i]
+                        local a = pair and model:FindFirstChild(pair[1])
+                        local b = pair and model:FindFirstChild(pair[2])
+                        bone.Visible = a ~= nil and b ~= nil
+                        if bone.Visible then segment(bone, project(a.Position), project(b.Position), color) end
+                    end
+                elseif e.kind == "headdot" then
+                    local head = model:FindFirstChild("Head")
+                    if head then
+                        local at = project(head.Position)
+                        e.parts[1].Position, e.parts[1].BackgroundColor3 = UDim2.fromOffset(at.X, at.Y), color
+                    end
+                elseif e.kind == "snapline" then
+                    segment(e.parts[1], Vector2.new(w / 2, h), Vector2.new(w / 2, bottom), color)
+                end
+            end
         end
-        on, color = state("Name")
-        nameText.Visible = on
-        if on then nameText.Text, nameText.TextColor3 = lp.DisplayName, color nameText.Position = UDim2.fromOffset(0, top - 14) end
-        on, color = state("Distance")
-        distanceText.Visible = on
-        if on then distanceText.Text, distanceText.TextColor3 = "42m", color distanceText.Position = UDim2.fromOffset(0, bottom + 3) end
-        on, color = state("Weapon")
-        weaponText.Visible = on
-        if on then weaponText.Text, weaponText.TextColor3 = "rifle", color weaponText.Position = UDim2.fromOffset(0, bottom + (distanceText.Visible and 15 or 3)) end
-        on = state("Health")
-        healthBack.Visible = on
-        if on then
-            healthBack.Position, healthBack.Size = UDim2.fromOffset(left - 6, top), UDim2.fromOffset(3, tall)
-            healthFill.Position, healthFill.Size = UDim2.fromOffset(1, tall * 0.25), UDim2.fromOffset(1, tall * 0.75)
-        end
-        on, color = state("Snaplines")
-        snap.Visible = on
-        if on then segment(snap, Vector2.new(w / 2, h), Vector2.new(w / 2, bottom), color) end
-        on, color = state("Skeleton")
-        local rig = model:FindFirstChild("UpperTorso") and R15 or R6
-        for i, bone in ipairs(bones) do
-            local pair = rig[i]
-            local a = pair and model:FindFirstChild(pair[1])
-            local b = pair and model:FindFirstChild(pair[2])
-            bone.Visible = on == true and a ~= nil and b ~= nil
-            if bone.Visible then segment(bone, project(a.Position), project(b.Position), color) end
+        for part, was in pairs(original) do
+            part.Color = chams or was[1]
+            part.Material = chams and Enum.Material.Neon or was[2]
         end
     end
 
-    function preview:Link(links)
-        for key, object in pairs(links) do self.Links[key] = object end
-    end
     function preview:Reload() load() end
 
     local startAngle
@@ -1141,12 +1245,13 @@ function Window:Preview()
     load()
     connect(lp.CharacterAdded, function() task.wait(1.5) load() end)
     local last = 0
+    local tab = self.Tab
     connect(RunService.RenderStepped, function()
-        if not panel.Visible or not self.Main.Visible or os.clock() - last < 1 / 30 then return end
+        if not Library.Main or not Library.Main.Main.Visible or Library.Main.Active ~= tab then return end
+        if os.clock() - last < 1 / 30 then return end
         last = os.clock()
         draw()
     end)
-    self.Side_Preview = panel
     return preview
 end
 
@@ -1207,9 +1312,9 @@ function Library:Window(o)
     window.Search:GetPropertyChangedSignal("Text"):Connect(function() window:Filter() end)
 
     frame(main, 0, 37, WIDTH, 1, Color.Line)
-    frame(main, 56, 38, 1, HEIGHT - 38, Color.Line)
-    window.Side = frame(main, 0, 38, 56, HEIGHT - 38)
-    window.Marker = tint(frame(window.Side, 0, 16, 2, 28, accent), "BackgroundColor3")
+    frame(main, 62, 38, 1, HEIGHT - 38, Color.Line)
+    window.Side = frame(main, 0, 38, 62, HEIGHT - 38)
+    window.Marker = tint(frame(window.Side, 0, 19, 2, 28, accent), "BackgroundColor3")
     corner(window.Marker, 1)
     window.Marker.Visible = false
 
@@ -1278,20 +1383,17 @@ function Library:LoadConfig(name)
     return true
 end
 
-function Window:SettingsTab()
-    local tab = self:Tab({ Name = "Settings", Icon = "gear" })
+function Window:SettingsTab(icon)
+    local tab = self:Tab({ Name = "Settings", Icon = icon or "gear" })
     local menu = tab:Section({ Name = "Menu" })
     menu:Dropdown({ Name = "Accent", Flag = "zui_accent", Options = AccentOrder, Default = Library.Accent, Callback = function(v) Library:SetAccent(v) end })
-    menu:Slider({ Name = "Menu Scale", Flag = "zui_scale", Min = 90, Max = 170, Default = math.floor(self.Zoom * 100 + 0.5), Step = 5, Suffix = "%", Callback = function(v) self.Pending = v / 100 end })
-    menu:Button({ Name = "Apply Scale", Callback = function() if self.Pending then self:SetScale(self.Pending) end end })
+    menu:Slider({ Name = "Menu Scale", Flag = "zui_scale", Min = 90, Max = 170, Default = math.floor(self.Zoom * 100 + 0.5), Step = 5, Suffix = "%", Released = function(v) self:SetScale(v / 100) end })
     menu:Keybind({ Name = "Menu Key", Flag = "zui_key", Default = Library.ToggleKey, Changed = function(key)
         if key and key.EnumType == Enum.KeyCode then Library.ToggleKey = key end
     end })
+    menu:Toggle({ Name = "Custom Cursor", Flag = "zui_cursor", Default = true, Callback = function(v) Library:SetCursor(v) end })
     menu:Toggle({ Name = "Watermark", Flag = "zui_mark", Default = false, Callback = function(v) mark.Visible = v end })
     menu:Toggle({ Name = "Keybind List", Flag = "zui_keys", Default = false, Callback = function(v) keys.Visible = v end })
-    menu:Toggle({ Name = "Preview Panel", Flag = "zui_preview", Default = true, Callback = function(v)
-        if self.Side_Preview then self.Side_Preview.Visible = v end
-    end })
     menu:Button({ Name = "Unload", Confirm = true, Callback = function() Library:Unload() end })
 
     local configs = tab:Section({ Name = "Configs", Side = "Right" })
@@ -1329,6 +1431,40 @@ function Window:SettingsTab()
     return tab
 end
 
+---------------------------------------------------------------- cursor (same arrow as the old hub)
+local cursorOn, cursorShown, iconBefore = true, false, true
+local arrow, outline
+if Drawing then
+    arrow = Drawing.new("Triangle")
+    arrow.Thickness, arrow.Filled, arrow.Visible, arrow.ZIndex = 1, true, false, 999
+    outline = Drawing.new("Triangle")
+    outline.Thickness, outline.Filled, outline.Visible, outline.ZIndex = 1, false, false, 1000
+    outline.Color = Color3.new(0, 0, 0)
+end
+
+local function hideCursor()
+    if not cursorShown then return end
+    cursorShown = false
+    arrow.Visible, outline.Visible = false, false
+    UIS.MouseIconEnabled = iconBefore
+end
+
+connect(RunService.RenderStepped, function()
+    if not arrow then return end
+    if not (cursorOn and Library.Main and Library.Main.Open) then return hideCursor() end
+    if not cursorShown then
+        cursorShown, iconBefore = true, UIS.MouseIconEnabled
+        arrow.Visible, outline.Visible = true, true
+    end
+    UIS.MouseIconEnabled = false
+    local m = UIS:GetMouseLocation()
+    arrow.Color = accent
+    arrow.PointA, arrow.PointB, arrow.PointC = Vector2.new(m.X, m.Y), Vector2.new(m.X + 16, m.Y + 6), Vector2.new(m.X + 6, m.Y + 16)
+    outline.PointA, outline.PointB, outline.PointC = arrow.PointA, arrow.PointB, arrow.PointC
+end)
+
+function Library:SetCursor(v) cursorOn = v == true end
+
 ---------------------------------------------------------------- input + loop
 connect(UIS.InputBegan, function(input, processed)
     if input.KeyCode == Library.ToggleKey and not processed and Library.Main then
@@ -1352,6 +1488,8 @@ end)
 
 function Library:Unload()
     closeAll()
+    hideCursor()
+    if arrow then arrow:Remove() outline:Remove() arrow = nil end
     for _, c in ipairs(conns) do c:Disconnect() end
     table.clear(conns)
     table.clear(binds)
