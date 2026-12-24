@@ -1003,6 +1003,13 @@ do
                 end;
             end;
 
+            local View = workspace.CurrentCamera.ViewportSize;
+            local At, Size = DisplayFrame.AbsolutePosition, PickerFrameOuter.AbsoluteSize;
+            local X = math.clamp(At.X, 0, math.max(View.X - Size.X - 4, 0));
+            local Y = At.Y + 18;
+            if Y + Size.Y > View.Y - 60 then Y = math.max(At.Y - Size.Y - 4, 0) end;
+            PickerFrameOuter.Position = UDim2.fromOffset(X, Y);
+
             PickerFrameOuter.Visible = true;
             Library.OpenedFrames[PickerFrameOuter] = true;
         end;
@@ -1495,7 +1502,7 @@ do
         local Container = Groupbox.Container;
 
         local TextLabel = Library:CreateLabel({
-            Size = UDim2.new(1, -4, 0, 15);
+            Size = DoesWrap and UDim2.new(1, -4, 0, 15) or UDim2.new(0, (Library.ColumnWidth or 250) - 18, 0, 11);
             TextSize = 14;
             Text = Text;
             TextWrapped = DoesWrap or false,
@@ -1512,9 +1519,14 @@ do
                 Padding = UDim.new(0, 4);
                 FillDirection = Enum.FillDirection.Horizontal;
                 HorizontalAlignment = Enum.HorizontalAlignment.Right;
+                VerticalAlignment = Enum.VerticalAlignment.Center;
                 SortOrder = Enum.SortOrder.LayoutOrder;
                 Parent = TextLabel;
             });
+            -- same indent as the text beside a checkbox
+            Library:Create('UIPadding', { PaddingLeft = UDim.new(0, 19); Parent = TextLabel; });
+            TextLabel.TextColor3 = Library.DimColor;
+            Library.RegistryMap[TextLabel].Properties.TextColor3 = 'DimColor';
         end
 
         Label.TextLabel = TextLabel;
@@ -1535,7 +1547,7 @@ do
             setmetatable(Label, BaseAddons);
         end
 
-        Groupbox:AddBlank(5);
+        Groupbox:AddBlank(DoesWrap and 5 or 9);
         Groupbox:Resize();
 
         return Label;
@@ -2147,7 +2159,7 @@ do
         local SliderOuter = Library:Create('Frame', {
             BackgroundTransparency = 1;
             BorderSizePixel = 0;
-            Size = UDim2.new(1, -4, 0, 17);
+            Size = UDim2.new(1, -4, 0, 11);
             ZIndex = 5;
             Parent = Container;
         });
@@ -2156,7 +2168,8 @@ do
         local SliderInner = Library:Create('Frame', {
             BackgroundTransparency = 1;
             BorderSizePixel = 0;
-            Size = UDim2.new(0, 90, 1, 0);
+            Position = UDim2.fromOffset(0, -4);
+            Size = UDim2.new(0, 90, 0, 19);
             ZIndex = 6;
             Parent = SliderOuter;
         });
@@ -2164,32 +2177,43 @@ do
         local Track = Library:Create('Frame', {
             BackgroundColor3 = Library.BoxColor;
             BorderSizePixel = 0;
-            Position = UDim2.new(0, 0, 0.5, 0);
-            Size = UDim2.new(1, 0, 0, 1);
+            Position = UDim2.new(0, 0, 0.5, -1);
+            Size = UDim2.new(1, 0, 0, 3);
             ZIndex = 6;
             Parent = SliderInner;
         });
         Library:AddToRegistry(Track, { BackgroundColor3 = 'BoxColor' });
         
         local Fill = Library:Create('Frame', {
-            BackgroundColor3 = Library.AccentColor;
-            BackgroundTransparency = 1;
+            BackgroundColor3 = Color3.new(1, 1, 1);
             BorderSizePixel = 0;
-            Size = UDim2.new(0, 0, 0, 1);
+            Size = UDim2.new(0, 0, 1, 0);
             ZIndex = 7;
             Parent = Track;
         });
-        Library:AddToRegistry(Fill, { BackgroundColor3 = 'AccentColor' });
-        
+        local Shade = Library:Create('UIGradient', { Parent = Fill; });
+
+        local function Ratio()
+            return math.clamp((Slider.Value - Slider.Min) / math.max(Slider.Max - Slider.Min, 1e-9), 0, 1);
+        end;
+        -- dim at the start, the full accent color once the slider is at max
+        local function Tip()
+            return Color3.fromRGB(85, 85, 85):Lerp(Library.AccentColor, Ratio());
+        end;
+        local function Fade()
+            return ColorSequence.new(Color3.fromRGB(55, 55, 55), Tip());
+        end;
+
         local Handle = Library:Create('Frame', {
             AnchorPoint = Vector2.new(0.5, 0.5);
             BackgroundColor3 = Library.AccentColor;
             BorderSizePixel = 0;
-            Size = UDim2.fromOffset(3, 12);
+            Size = UDim2.fromOffset(4, 11);
             ZIndex = 8;
             Parent = SliderInner;
         });
-        Library:AddToRegistry(Handle, { BackgroundColor3 = 'AccentColor' });
+        Library:AddToRegistry(Handle, { BackgroundColor3 = Tip });
+        Library:AddToRegistry(Shade, { Color = Fade });
         
         local DisplayLabel = Library:CreateLabel({
             Position = UDim2.new(0, 99, 0, 0);
@@ -2205,20 +2229,21 @@ do
             Library:AddToolTip(Info.Tooltip, SliderOuter)
         end
         
-        function Slider:UpdateColors()
-            Fill.BackgroundColor3 = Library.AccentColor;
-            Fill.BorderColor3 = Library.AccentColorDark;
-        end;
-
         function Slider:Display()
             local Suffix = Info.Suffix or '';
             DisplayLabel.Text = Info.Text .. '  <font color="#8a8a8a">' .. tostring(Slider.Value) .. Suffix .. '</font>';
-        
-            local Ratio = math.clamp((Slider.Value - Slider.Min) / math.max(Slider.Max - Slider.Min, 1e-9), 0, 1);
-            Fill.Size = UDim2.new(Ratio, 0, 0, 1);
-            Handle.Position = UDim2.new(Ratio, math.floor((0.5 - Ratio) * 3 + 0.5), 0.5, 0);
+
+            local At = Ratio();
+            Fill.Size = UDim2.new(At, 0, 1, 0);
+            Shade.Color = Fade();
+            Handle.BackgroundColor3 = Tip();
+            Handle.Position = UDim2.new(At, math.floor((0.5 - At) * 4 + 0.5), 0.5, 0);
         end;
-        
+
+        function Slider:UpdateColors()
+            Slider:Display();
+        end;
+
         function Slider:OnChanged(Func)
             Slider.Changed = Func;
             Func(Slider.Value);
@@ -2292,7 +2317,7 @@ do
         end);
 
         Slider:Display();
-        Groupbox:AddBlank(Info.BlankSize or 1);
+        Groupbox:AddBlank(Info.BlankSize or 9);
         Groupbox:Resize();
 
         Options[Idx] = Slider;
@@ -2739,7 +2764,7 @@ do
             Dropdown:Display();
         end
 
-        Groupbox:AddBlank(Info.BlankSize or 5);
+        Groupbox:AddBlank(Info.BlankSize or 7);
         Groupbox:Resize();
 
         Options[Idx] = Dropdown;
@@ -3110,7 +3135,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
         task.delay(1, function()
             Pending = false;
-            local Data = { Font = FontName, Transparency = Library.Transparency };
+            local Data = { Version = 2, Font = FontName, Transparency = Library.Transparency };
             for _, Key in next, ThemeKeys do
                 Data[Key[1]] = Library[Key[1]]:ToHex();
             end;
@@ -3183,6 +3208,7 @@ function Library:BuildThemeSection(Tab, Folder)
                 if Good then Theme[Key[1]] = Color end;
             end;
             Apply(Theme);
+            if Data.Version ~= 2 then Data.Transparency, Data.Font = nil, nil end;
             if tonumber(Data.Transparency) then Options.ZenoThemeAlpha:SetValue(Data.Transparency * 100) end;
             if table.find(Fonts, Data.Font) then Options.ZenoThemeFont:SetValue(Data.Font) end;
         end;
@@ -3694,7 +3720,7 @@ do
             Used, UsedText = 0, 0;
             local Size = Options.TextSize or 13;
             local Fov = math.tan(math.rad(Camera.FieldOfView / 2));
-            local Distance = math.max((Half.Y * 2) / (1.2 * Fov), (Half.X * 2) / (1.3 * Fov * (Width / Height)));
+            local Distance = math.max((Half.Y * 2) / (1.1 * Fov), (Half.X * 2) / (1.3 * Fov * (Width / Height)));
 
             Camera.CFrame = CFrame.lookAt(Center + CFrame.Angles(0, Yaw, 0) * Vector3.new(0, 0, -Distance), Center);
             ChamsCamera.CFrame = Camera.CFrame;
@@ -3728,10 +3754,6 @@ do
                 local W, H = MaxX - MinX, MaxY - MinY;
                 local Thickness = Options.Thickness or 1;
 
-                if Options.Tracer then
-                    local Y = Options.TracerFrom == 'Top' and 0 or Options.TracerFrom == 'Center' and Height / 2 or Height;
-                    Line(Vector2.new(Width / 2, Y), Vector2.new(MinX + W / 2, MaxY), Color, Thickness);
-                end;
                 if Options.BoxFill then Rect(MinX, MinY, W, H, Color, 0.82) end;
 
                 if Options.Box ~= false then
@@ -3765,7 +3787,7 @@ do
                         local A, B = Parts[Bone[1][1]], Parts[Bone[2][1]];
                         if A and B then
                             Line(Project(A.CFrame * Vector3.new(0, A.Size.Y * Bone[1][2], 0)),
-                                Project(B.CFrame * Vector3.new(0, B.Size.Y * Bone[2][2], 0)), Options.SkeletonColor or White, 1);
+                                Project(B.CFrame * Vector3.new(0, B.Size.Y * Bone[2][2], 0)), Options.SkeletonColor or White, Thickness);
                         end;
                     end;
                 end;
@@ -3798,6 +3820,15 @@ do
                 end;
                 if Options.Weapon then
                     Write('[' .. (Options.WeaponText or 'Weapon') .. ']', 0, Below, Width, Size - 1, Options.WeaponColor or White);
+                end;
+
+                if Options.Tracer then
+                    local Under = Below + (Options.Weapon and Size + 1 or 0);
+                    local Start = Options.TracerFrom == 'Top' and 0 or Options.TracerFrom == 'Center' and Height / 2 or Height;
+                    local Finish = Options.TracerFrom == 'Top' and (MinY - (Options.Name and Size + 8 or 2)) or (Under + 1);
+                    if Options.TracerFrom ~= nil or Start > Finish then
+                        Line(Vector2.new(Width / 2, Start), Vector2.new(MinX + W / 2, Finish), Options.TracerColor or Color, Thickness);
+                    end;
                 end;
             end;
 
@@ -4630,25 +4661,35 @@ function Tab:SetLayoutOrder(Position)
     Library:AddToRegistry(ReopenStroke, { Color = 'OutlineColor' });
     Reopen.Activated:Connect(function() task.spawn(Library.Toggle) end);
 
+    local Pointer = Library:Create('Frame', {
+        BackgroundTransparency = 1; Size = UDim2.fromOffset(0, 0); Visible = false; ZIndex = 1000; Parent = ScreenGui;
+    });
+    for Y = 0, 16 do
+        local Left = math.floor(Y * 6 / 16 + 0.5);
+        local Right = Y <= 6 and math.floor(Y * 16 / 6 + 0.5) or (22 - Y);
+        Library:Create('Frame', {
+            BackgroundColor3 = Color3.new(0, 0, 0); BorderSizePixel = 0; ZIndex = 1000; Parent = Pointer;
+            Position = UDim2.fromOffset(Left - 1, Y - 1); Size = UDim2.fromOffset(Right - Left + 3, 3);
+        });
+        local Row = Library:Create('Frame', {
+            BackgroundColor3 = Library.AccentColor; BorderSizePixel = 0; ZIndex = 1001; Parent = Pointer;
+            Position = UDim2.fromOffset(Left, Y); Size = UDim2.fromOffset(Right - Left + 1, 1);
+        });
+        Library:AddToRegistry(Row, { BackgroundColor3 = 'AccentColor' });
+    end;
+
     local function Cursor(Mine)
-        if not Drawing then return end;
-        local Ok, Arrow, Edge = pcall(function() return Drawing.new('Triangle'), Drawing.new('Triangle') end);
-        if not Ok then return end;
         local Icon = InputService.MouseIconEnabled;
-        Arrow.Thickness, Arrow.Filled, Arrow.Visible = 1, true, true;
-        Edge.Thickness, Edge.Filled, Edge.Visible = 1, false, true;
-        Edge.Color = Color3.new(0, 0, 0);
+        Pointer.Visible = true;
         while Toggled and Session == Mine and ScreenGui.Parent do
             InputService.MouseIconEnabled = false;
-            local At = InputService:GetMouseLocation();
-            Arrow.Color = Library.AccentColor;
-            Arrow.PointA, Arrow.PointB, Arrow.PointC = At, At + Vector2.new(16, 6), At + Vector2.new(6, 16);
-            Edge.PointA, Edge.PointB, Edge.PointC = Arrow.PointA, Arrow.PointB, Arrow.PointC;
+            Pointer.Position = UDim2.fromOffset(Mouse.X, Mouse.Y);
             RenderStepped:Wait();
         end;
-        if Session == Mine then InputService.MouseIconEnabled = Icon end;
-        Arrow:Remove();
-        Edge:Remove();
+        if Session == Mine then
+            Pointer.Visible = false;
+            InputService.MouseIconEnabled = Icon;
+        end;
     end;
 
     local ModalElement = Library:Create('TextButton', {
