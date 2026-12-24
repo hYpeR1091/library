@@ -34,14 +34,14 @@ local Library = {
     HudRegistry = {};
 
     FontColor = Color3.fromRGB(255, 255, 255);
-    MainColor = Color3.fromRGB(16, 16, 16);
-    BackgroundColor = Color3.fromRGB(12, 12, 12);
+    MainColor = Color3.fromRGB(27, 27, 27);
+    BackgroundColor = Color3.fromRGB(20, 20, 20);
     AccentColor = Color3.fromRGB(255, 255, 255);
-    OutlineColor = Color3.fromRGB(31, 31, 31);
+    OutlineColor = Color3.fromRGB(56, 56, 56);
     RiskColor = Color3.fromRGB(255, 50, 50),
-    DimColor = Color3.fromRGB(138, 138, 138);
-    BoxColor = Color3.fromRGB(44, 44, 44);
-    FieldColor = Color3.fromRGB(27, 27, 27);
+    DimColor = Color3.fromRGB(178, 178, 178);
+    BoxColor = Color3.fromRGB(72, 72, 72);
+    FieldColor = Color3.fromRGB(44, 44, 44);
     
     Black = Color3.new(0, 0, 0);
     Font = Enum.Font.SourceSans,
@@ -387,10 +387,10 @@ Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
 Library.Themes = {
     Zeno = {
         FontColor = Color3.fromRGB(255, 255, 255);
-        MainColor = Color3.fromRGB(16, 16, 16);
-        BackgroundColor = Color3.fromRGB(12, 12, 12);
+        MainColor = Color3.fromRGB(27, 27, 27);
+        BackgroundColor = Color3.fromRGB(20, 20, 20);
         AccentColor = Color3.fromRGB(255, 255, 255);
-        OutlineColor = Color3.fromRGB(31, 31, 31);
+        OutlineColor = Color3.fromRGB(56, 56, 56);
     };
     Purple = {
         FontColor = Color3.fromRGB(205, 205, 205);
@@ -426,6 +426,13 @@ end;
 
 Library.ThemeOrder = { 'Zeno', 'Purple', 'Black', 'Crimson', 'Ocean', 'Emerald', 'Amber', 'Rose', 'Grey', 'Light' };
 
+function Library:Shades()
+    local Back = Library.BackgroundColor;
+    local Light = Back.R * 0.3 + Back.G * 0.6 + Back.B * 0.1 > 0.5;
+    local function Grey(Dark, Bright) local V = Light and Bright or Dark; return Color3.fromRGB(V, V, V) end;
+    Library.DimColor, Library.BoxColor, Library.FieldColor = Grey(178, 85), Grey(72, 185), Grey(44, 210);
+end;
+
 function Library:ApplyTheme(Name)
     local Theme = Library.Themes[Name];
     if not Theme then return false end;
@@ -435,6 +442,7 @@ function Library:ApplyTheme(Name)
     end;
 
     Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
+    Library:Shades();
     Library:UpdateColorsUsingRegistry();
     return true;
 end;
@@ -2198,10 +2206,10 @@ do
         end;
         -- dim at the start, the full accent color once the slider is at max
         local function Tip()
-            return Color3.fromRGB(85, 85, 85):Lerp(Library.AccentColor, Ratio());
+            return Color3.fromRGB(140, 140, 140):Lerp(Library.AccentColor, Ratio());
         end;
         local function Fade()
-            return ColorSequence.new(Color3.fromRGB(55, 55, 55), Tip());
+            return ColorSequence.new(Color3.fromRGB(100, 100, 100), Tip());
         end;
 
         local Handle = Library:Create('Frame', {
@@ -2231,7 +2239,7 @@ do
         
         function Slider:Display()
             local Suffix = Info.Suffix or '';
-            DisplayLabel.Text = Info.Text .. '  <font color="#8a8a8a">' .. tostring(Slider.Value) .. Suffix .. '</font>';
+            DisplayLabel.Text = Info.Text .. '  <font color="#bdbdbd">' .. tostring(Slider.Value) .. Suffix .. '</font>';
 
             local At = Ratio();
             Fill.Size = UDim2.new(At, 0, 1, 0);
@@ -2859,82 +2867,75 @@ end;
 do
     Library.NotificationArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 0, 0, 40);
-        Size = UDim2.new(0, 300, 0, 200);
+        AnchorPoint = Vector2.new(1, 1);
+        Position = UDim2.new(1, -14, 1, -14);
+        Size = UDim2.new(0, 320, 1, -80);
         ZIndex = 100;
         Parent = ScreenGui;
     });
 
     Library:Create('UIListLayout', {
-        Padding = UDim.new(0, 4);
+        Padding = UDim.new(0, 8);
         FillDirection = Enum.FillDirection.Vertical;
+        VerticalAlignment = Enum.VerticalAlignment.Bottom;
+        HorizontalAlignment = Enum.HorizontalAlignment.Right;
         SortOrder = Enum.SortOrder.LayoutOrder;
         Parent = Library.NotificationArea;
     });
 
-    local WatermarkOuter = Library:Create('Frame', {
-        BorderColor3 = Color3.new(0, 0, 0);
-        Position = UDim2.new(0, 100, 0, -25);
-        Size = UDim2.new(0, 213, 0, 20);
+    -- rounded card with a thin border, shared by the watermark and notifications
+    function Library:Card(Properties)
+        local Card = Library:Create('Frame', Properties);
+        Card.BackgroundColor3 = Library.MainColor;
+        Card.BorderSizePixel = 0;
+        Library:AddToRegistry(Card, { BackgroundColor3 = 'MainColor' });
+        Library:Create('UICorner', { CornerRadius = UDim.new(0, 6); Parent = Card; });
+        local Stroke = Library:Create('UIStroke', { Color = Library.OutlineColor; Thickness = 1; Parent = Card; });
+        Library:AddToRegistry(Stroke, { Color = 'OutlineColor' });
+        return Card;
+    end;
+
+    -- one piece of text in a chosen theme color
+    function Library:Words(ColorName, Properties)
+        local Label = Library:CreateLabel(Properties);
+        Label.TextColor3 = Library[ColorName];
+        Library.RegistryMap[Label].Properties.TextColor3 = ColorName;
+        return Label;
+    end;
+
+    local Mark = Library:Card({
+        AnchorPoint = Vector2.new(1, 0);
+        Position = UDim2.new(1, -14, 0, 8);
+        Size = UDim2.fromOffset(200, 30);
         ZIndex = 200;
         Visible = false;
         Parent = ScreenGui;
     });
+    local function Piece(ColorName, Font)
+        local Label = Library:Words(ColorName, { TextSize = 16; ZIndex = 202; Parent = Mark; });
+        if Font then Label.Font = Font end;
+        return Label;
+    end;
+    Library.WatermarkBrand = Piece('AccentColor', Enum.Font.SourceSansBold);
+    Library.WatermarkText = Piece('FontColor');
+    Library.WatermarkFps = Piece('DimColor');
+    Library.WatermarkRules = {};
+    for Index = 1, 2 do
+        local Rule = Library:Create('Frame', { BackgroundColor3 = Library.OutlineColor; BorderSizePixel = 0; ZIndex = 202; Parent = Mark; });
+        Library:AddToRegistry(Rule, { BackgroundColor3 = 'OutlineColor' });
+        Library.WatermarkRules[Index] = Rule;
+    end;
+    Library.Watermark = Mark;
+    Library:MakeDraggable(Mark);
 
-    local WatermarkInner = Library:Create('Frame', {
-        BackgroundColor3 = Library.MainColor;
-        BorderColor3 = Library.AccentColor;
-        BorderMode = Enum.BorderMode.Inset;
-        Size = UDim2.new(1, 0, 1, 0);
-        ZIndex = 201;
-        Parent = WatermarkOuter;
-    });
-
-    Library:AddToRegistry(WatermarkInner, {
-        BorderColor3 = 'AccentColor';
-    });
-
-    local InnerFrame = Library:Create('Frame', {
-        BackgroundColor3 = Color3.new(1, 1, 1);
-        BorderSizePixel = 0;
-        Position = UDim2.new(0, 1, 0, 1);
-        Size = UDim2.new(1, -2, 1, -2);
-        ZIndex = 202;
-        Parent = WatermarkInner;
-    });
-
-    local Gradient = Library:Create('UIGradient', {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Library:GetDarkerColor(Library.MainColor)),
-            ColorSequenceKeypoint.new(1, Library.MainColor),
-        });
-        Rotation = -90;
-        Parent = InnerFrame;
-    });
-
-    Library:AddToRegistry(Gradient, {
-        Color = function()
-            return ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Library:GetDarkerColor(Library.MainColor)),
-                ColorSequenceKeypoint.new(1, Library.MainColor),
-            });
-        end
-    });
-
-    local WatermarkLabel = Library:CreateLabel({
-        Position = UDim2.new(0, 5, 0, 0);
-        Size = UDim2.new(1, -4, 1, 0);
-        TextSize = 14;
-        TextXAlignment = Enum.TextXAlignment.Left;
-        ZIndex = 203;
-        Parent = InnerFrame;
-    });
-
-    Library.Watermark = WatermarkOuter;
-    Library.WatermarkText = WatermarkLabel;
-    Library:MakeDraggable(Library.Watermark);
-
-
+    local Frames, Since = 0, os.clock();
+    Library:GiveSignal(RenderStepped:Connect(function()
+        Frames = Frames + 1;
+        local Passed = os.clock() - Since;
+        if Passed < 0.5 then return end;
+        if Mark.Visible then Library.WatermarkFps.Text = math.floor(Frames / Passed + 0.5) .. ' fps' end;
+        Frames, Since = 0, os.clock();
+    end));
 
     local KeybindOuter = Library:Create('Frame', {
         AnchorPoint = Vector2.new(0, 0.5);
@@ -3135,7 +3136,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
         task.delay(1, function()
             Pending = false;
-            local Data = { Version = 2, Font = FontName, Transparency = Library.Transparency };
+            local Data = { Version = 3, Font = FontName, Transparency = Library.Transparency };
             for _, Key in next, ThemeKeys do
                 Data[Key[1]] = Library[Key[1]]:ToHex();
             end;
@@ -3147,6 +3148,7 @@ function Library:BuildThemeSection(Tab, Folder)
 
     local function Refresh()
         Library.AccentColorDark = Library:GetDarkerColor(Library.AccentColor);
+        Library:Shades();
         Library:UpdateColorsUsingRegistry();
         Save();
     end;
@@ -3201,14 +3203,13 @@ function Library:BuildThemeSection(Tab, Folder)
     -- bring back what was picked last time
     if CanSave and isfile(File) then
         local Ok, Data = pcall(function() return HttpService:JSONDecode(readfile(File)) end);
-        if Ok and type(Data) == 'table' then
+        if Ok and type(Data) == 'table' and Data.Version == 3 then
             local Theme = {};
             for _, Key in next, ThemeKeys do
                 local Good, Color = pcall(Color3.fromHex, Data[Key[1]]);
                 if Good then Theme[Key[1]] = Color end;
             end;
             Apply(Theme);
-            if Data.Version ~= 2 then Data.Transparency, Data.Font = nil, nil end;
             if tonumber(Data.Transparency) then Options.ZenoThemeAlpha:SetValue(Data.Transparency * 100) end;
             if table.find(Fonts, Data.Font) then Options.ZenoThemeFont:SetValue(Data.Font) end;
         end;
@@ -3360,116 +3361,76 @@ function Library:SetWatermarkVisibility(Bool)
 end;
 
 function Library:SetWatermark(Text)
-    local X, Y = Library:GetTextBounds(Text, Library.Font, 14);
-    Library.Watermark.Size = UDim2.new(0, X + 15, 0, (Y * 1.5) + 3);
-    Library:SetWatermarkVisibility(true)
+    local Brand = Library.Brand or 'zeno';
+    Text = tostring(Text);
+    -- "zeno | something" would show the name twice
+    if Text:sub(1, #Brand + 3) == Brand .. ' | ' then Text = Text:sub(#Brand + 4) end;
 
-    Library.WatermarkText.Text = Text;
+    local X = 12;
+    local function Place(Label, Words, Width)
+        Width = Width or Library:GetTextBounds(Words, Label.Font, 16);
+        Label.Text = Words;
+        Label.Position, Label.Size = UDim2.fromOffset(X, 0), UDim2.new(0, Width, 1, 0);
+        X = X + Width + 10;
+    end;
+    local function Divide(Rule)
+        Rule.Position, Rule.Size = UDim2.fromOffset(X, 8), UDim2.fromOffset(1, 14);
+        X = X + 11;
+    end;
+
+    Place(Library.WatermarkBrand, Brand);
+    Divide(Library.WatermarkRules[1]);
+    Place(Library.WatermarkText, Text);
+    Divide(Library.WatermarkRules[2]);
+    Place(Library.WatermarkFps, '60 fps', 48);
+    Library.Watermark.Size = UDim2.fromOffset(X + 2, 30);
+    Library:SetWatermarkVisibility(true);
 end;
 
 function Library:Notify(Text, Time)
-    local XSize, YSize = Library:GetTextBounds(Text, Library.Font, 14);
+    Text, Time = tostring(Text), Time or 5;
+    local Width = math.clamp(Library:GetTextBounds(Text, Library.Font, 16) + 34, 250, 320);
+    local _, TextHeight = Library:GetTextBounds(Text, Library.Font, 16, Vector2.new(Width - 30, 1000));
+    local Height = TextHeight + 40;
 
-    YSize = YSize + 7
-
-    local NotifyOuter = Library:Create('Frame', {
-        BorderColor3 = Color3.new(0, 0, 0);
-        Position = UDim2.new(0, 100, 0, 10);
-        Size = UDim2.new(0, 0, 0, YSize);
-        ClipsDescendants = true;
-        ZIndex = 100;
-        Parent = Library.NotificationArea;
+    local Holder = Library:Create('Frame', {
+        BackgroundTransparency = 1; Size = UDim2.fromOffset(Width, Height); ZIndex = 100; Parent = Library.NotificationArea;
     });
-
-    local NotifyInner = Library:Create('Frame', {
-        BackgroundColor3 = Library.MainColor;
-        BorderColor3 = Library.OutlineColor;
-        BorderMode = Enum.BorderMode.Inset;
-        Size = UDim2.new(1, 0, 1, 0);
-        ZIndex = 101;
-        Parent = NotifyOuter;
+    local Card = Library:Card({
+        Position = UDim2.fromOffset(Width + 30, 0); Size = UDim2.fromScale(1, 1); ZIndex = 101; Parent = Holder;
     });
+    local function Strip(Properties)
+        Properties.BackgroundColor3 = Library.AccentColor;
+        Properties.BorderSizePixel = 0;
+        Properties.ZIndex = 103;
+        Properties.Parent = Card;
+        local Part = Library:Create('Frame', Properties);
+        Library:AddToRegistry(Part, { BackgroundColor3 = 'AccentColor' });
+        Library:Create('UICorner', { CornerRadius = UDim.new(1, 0); Parent = Part; });
+        return Part;
+    end;
 
-    Library:AddToRegistry(NotifyInner, {
-        BackgroundColor3 = 'MainColor';
-        BorderColor3 = 'OutlineColor';
-    }, true);
-
-    local InnerFrame = Library:Create('Frame', {
-        BackgroundColor3 = Color3.new(1, 1, 1);
-        BorderSizePixel = 0;
-        Position = UDim2.new(0, 1, 0, 1);
-        Size = UDim2.new(1, -2, 1, -2);
-        ZIndex = 102;
-        Parent = NotifyInner;
+    Strip({ Position = UDim2.fromOffset(8, 9); Size = UDim2.new(0, 3, 1, -20) });
+    local Title = Library:Words('AccentColor', {
+        Position = UDim2.fromOffset(20, 7); Size = UDim2.new(1, -28, 0, 16); TextSize = 17;
+        Text = Library.Brand or 'zeno'; TextXAlignment = Enum.TextXAlignment.Left; ZIndex = 103; Parent = Card;
     });
-
-    local Gradient = Library:Create('UIGradient', {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Library:GetDarkerColor(Library.MainColor)),
-            ColorSequenceKeypoint.new(1, Library.MainColor),
-        });
-        Rotation = -90;
-        Parent = InnerFrame;
+    Title.Font = Enum.Font.SourceSansBold;
+    Library:Words('FontColor', {
+        Position = UDim2.fromOffset(20, 25); Size = UDim2.new(1, -30, 0, TextHeight + 2); TextSize = 16;
+        Text = Text; TextWrapped = true; TextXAlignment = Enum.TextXAlignment.Left;
+        TextYAlignment = Enum.TextYAlignment.Top; ZIndex = 103; Parent = Card;
     });
+    local Timer = Strip({ Position = UDim2.new(0, 20, 1, -7); Size = UDim2.new(1, -30, 0, 2) });
 
-    Library:AddToRegistry(Gradient, {
-        Color = function()
-            return ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Library:GetDarkerColor(Library.MainColor)),
-                ColorSequenceKeypoint.new(1, Library.MainColor),
-            });
-        end
-    });
-
-    local NotifyLabel = Library:CreateLabel({
-        Position = UDim2.new(0, 4, 0, 0);
-        Size = UDim2.new(1, -4, 1, 0);
-        Text = Text;
-        TextXAlignment = Enum.TextXAlignment.Left;
-        TextSize = 14;
-        ZIndex = 103;
-        Parent = InnerFrame;
-    });
-
-    local LeftColor = Library:Create('Frame', {
-        BackgroundColor3 = Library.AccentColor;
-        BorderSizePixel = 0;
-        Position = UDim2.new(0, -1, 0, -1);
-        Size = UDim2.new(0, 3, 1, 2);
-        ZIndex = 104;
-        Parent = NotifyOuter;
-    });
-
-    Library:AddToRegistry(LeftColor, {
-        BackgroundColor3 = 'AccentColor';
-    }, true);
-
-    local TimerBar = Library:Create('Frame', {
-        BackgroundColor3 = Library.AccentColor;
-        BorderSizePixel = 0;
-        Position = UDim2.new(0, 0, 1, -1);
-        Size = UDim2.new(1, 0, 0, 1);
-        ZIndex = 104;
-        Parent = NotifyOuter;
-    });
-
-    Library:AddToRegistry(TimerBar, {
-        BackgroundColor3 = 'AccentColor';
-    }, true);
-
-    TweenService:Create(TimerBar, TweenInfo.new(Time or 5, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 1) }):Play();
-
-    pcall(NotifyOuter.TweenSize, NotifyOuter, UDim2.new(0, XSize + 8 + 4, 0, YSize), 'Out', 'Quad', 0.4, true);
+    TweenService:Create(Card, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(0, 0) }):Play();
+    TweenService:Create(Timer, TweenInfo.new(Time, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 2) }):Play();
 
     task.spawn(function()
-        wait(Time or 5);
-
-        pcall(NotifyOuter.TweenSize, NotifyOuter, UDim2.new(0, 0, 0, YSize), 'Out', 'Quad', 0.4, true);
-
-        wait(0.4);
-
-        NotifyOuter:Destroy();
+        wait(Time);
+        TweenService:Create(Card, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), { Position = UDim2.fromOffset(Width + 30, 0) }):Play();
+        wait(0.3);
+        Holder:Destroy();
     end);
 end;
 
@@ -3912,6 +3873,7 @@ function Library:CreateWindow(...)
         Config.Position = UDim2.fromScale(0.5, 0.5)
     end
 
+    Library.Brand = Config.Title;
     Library.ColumnWidth = math.floor((Config.Size.X.Offset - 59) / 2 - 10);
 
     local Window = {
@@ -4150,7 +4112,7 @@ function Library:CreateWindow(...)
         local Image = Library:Create('ImageLabel', {
             AnchorPoint = Vector2.new(0.5, 0.5);
             BackgroundTransparency = 1;
-            ImageColor3 = Color3.fromRGB(104, 104, 104);
+            ImageColor3 = Color3.fromRGB(165, 165, 165);
             Position = UDim2.fromScale(0.5, 0.5);
             Size = UDim2.fromOffset(31, 31);
             ScaleType = Enum.ScaleType.Fit;
@@ -4245,7 +4207,7 @@ function Library:CreateWindow(...)
         
         function Tab:HideTab()
             TabFrame.Visible = false;
-            Image.ImageColor3 = Color3.fromRGB(104, 104, 104);
+            Image.ImageColor3 = Color3.fromRGB(165, 165, 165);
         end;
         
 function Tab:SetLayoutOrder(Position)
@@ -4605,7 +4567,7 @@ function Tab:SetLayoutOrder(Position)
         Library:Hover(TabButton, function()
             if not TabFrame.Visible then Library:Glide(Image, { ImageColor3 = Color3.fromRGB(190, 190, 190) }) end;
         end, function()
-            if not TabFrame.Visible then Library:Glide(Image, { ImageColor3 = Color3.fromRGB(104, 104, 104) }) end;
+            if not TabFrame.Visible then Library:Glide(Image, { ImageColor3 = Color3.fromRGB(165, 165, 165) }) end;
         end);
 
         TabButton.InputBegan:Connect(function(Input)
@@ -4639,27 +4601,6 @@ function Tab:SetLayoutOrder(Position)
 
     local Toggled = false;
     local Session = 0; -- so an old cursor loop stops when the menu is reopened
-
-    -- shown while the menu is closed
-    local Reopen = Library:Create('TextButton', {
-        AnchorPoint = Vector2.new(0.5, 0);
-        BackgroundColor3 = Library.BackgroundColor;
-        BorderSizePixel = 0;
-        AutoButtonColor = false;
-        Position = UDim2.new(0.5, 0, 0, 6);
-        Size = UDim2.fromOffset(76, 24);
-        Font = Enum.Font.SourceSansBold;
-        Text = Config.Title;
-        TextColor3 = Library.FontColor;
-        TextSize = 17;
-        ZIndex = 200;
-        Parent = ScreenGui;
-    });
-    Library:Create('UICorner', { CornerRadius = UDim.new(0, 4); Parent = Reopen; });
-    local ReopenStroke = Library:Create('UIStroke', { ApplyStrokeMode = Enum.ApplyStrokeMode.Border; Color = Library.OutlineColor; Parent = Reopen; });
-    Library:AddToRegistry(Reopen, { BackgroundColor3 = 'BackgroundColor'; TextColor3 = 'FontColor'; });
-    Library:AddToRegistry(ReopenStroke, { Color = 'OutlineColor' });
-    Reopen.Activated:Connect(function() task.spawn(Library.Toggle) end);
 
     local Pointer = Library:Create('Frame', {
         BackgroundTransparency = 1; Size = UDim2.fromOffset(0, 0); Visible = false; ZIndex = 1000; Parent = ScreenGui;
@@ -4706,7 +4647,6 @@ function Tab:SetLayoutOrder(Position)
         Toggled = not Toggled;
         ModalElement.Modal = Toggled;
         Outer.Visible = Toggled;
-        Reopen.Visible = not Toggled;
         Library:ClosePopups();
 
         if Toggled then
